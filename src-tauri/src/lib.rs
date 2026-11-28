@@ -23,7 +23,7 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![greet, platforms::list_ledges, seat::imp::seat_watch])
+        .invoke_handler(tauri::generate_handler![greet, platforms::list_ledges, seat::imp::seat_watch, seat::imp::clip_cursor])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -21,16 +21,25 @@ import {
   monitorFromPoint,
   primaryMonitor,
 } from "@tauri-apps/api/window";
-import { onAvatarGraphicsChanged, onAvatarModelChanged, onAvatarTuningChanged } from "../avatar/channel";
+import { listAnims, type AnimSlot } from "../avatar/anim-store";
+import {
+  onAvatarAnimsChanged,
+  onAvatarGraphicsChanged,
+  onAvatarModelChanged,
+  onAvatarTuningChanged,
+} from "../avatar/channel";
 import { AvatarEngine } from "../avatar/engine";
 import { loadGraphics, QUALITY_RATIO, type Graphics } from "../avatar/graphics-store";
 import { loadSavedModel } from "../avatar/store";
 import { loadTuning } from "../avatar/tuning-store";
-import { centerX, clampToArea, step, type Body, type Platform, type Rect } from "./physics";
+import { centerX, step, type Body, type Platform, type Rect } from "./physics";
 
 /** Размер окна должен совпадать с tauri.conf.json (логические пиксели). */
-const WIDTH = 360;
-const HEIGHT = 560;
+const WIDTH = 500;
+const HEIGHT = 700;
+/** Сколько ростов модели помещается в окно по высоте. Модель того же размера, что при 560 и 1.2,
+ * а вокруг запас, чтобы руки в анимациях не обрезались о края окна. */
+const FILL = 1.5;
 /** Отступ при первом появлении от края рабочей области. */
 const MARGIN = 24;
 
@@ -53,9 +62,22 @@ const LEDGE_POLL_SEAT_MS = 250;
 /** Насколько ступни могут быть ниже края в момент отпускания, чтобы всё равно на него встать (лог. px). */
 const SNAP_LOGICAL = 48;
 /** Запас по краям опоры, чтобы не падать из-за того, что события и опрос пришли вразнобой (лог. px). */
-const SEAT_SLACK_LOGICAL = 12;
+const SEAT_SLACK_LOGICAL = 24;
 /** Сколько после последнего сдвига окна держим полную частоту кадров, мс. */
 const SEAT_MOVE_HOLD_MS = 400;
+/** После скольких опросов подряд без её окна под ней она слезает (опрос раз в LEDGE_POLL_SEAT_MS). */
+const SEAT_LOST_SCANS = 2;
+/** Таз чуть выше того, на чём сидишь: на столько (доля роста) окно опускаем меньше высоты таза. */
+const SEAT_SINK = 0.04;
+/** Сколько надо лететь, чтобы включилась анимация падения, мс. */
+const FALL_ANIM_DELAY_MS = 120;
+/** На сколько (доля роста) другая рука должна быть выше, чтобы перехватить ею. */
+const HAND_SWITCH = 0.12;
+/**
+ * За сколько секунд после хвата точка плавно переезжает с места клика на ладонь (дальше ладонь строго
+ * под курсором). Чуть дольше перехода в анимацию перетаскивания, чтобы рука успела подняться.
+ */
+const HAND_BLEND_S = 0.3;
 /** Настройки графики из вкладки «Аватар» → «Конфиг» (частота кадров и потолок разрешения). */
 let graphics: Graphics = loadGraphics();
 
@@ -92,10 +114,18 @@ let lastLedges = 0;
 /** Край окна, на котором сидит Орфея; null, если на полу или в воздухе. */
 let seat: Platform | null = null;
 let lastLedgeError = "";
+/** Сколько опросов подряд окна под ней не было. */
+let seatMisses = 0;
 /** Следующий шаг физики разрешает встать на край, даже если ступни уже чуть ниже него (после отпускания). */
 let snapNext = false;
 /** Когда Rust в последний раз сдвинул её вместе с окном: пока окно едет, рисуем с полной частотой. */
 let lastSeatMove = -Infinity;
+/** На сколько окно пета опущено, чтобы сидя на краю пришёлся таз (физ. px). Физику не касается. */
+let seatDrop = 0;
+/** Когда Орфея оторвалась от опоры (для анимации падения); -1, если стоит, сидит или её держат. */
+let fallSince = -1;
+/** Что аниматор играл в прошлом кадре: падение после отпускания включается без задержки. */
+let lastAnimState: AnimSlot = "idle";
 
 /** Сидит ли Орфея на чужом окне (для анимаций и реакций). */
 export function isSitting(): boolean {
@@ -106,6 +136,11 @@ function setSeat(p: Platform | null): void {
   if (p === seat) return;
   const prevId = seat?.id ?? 0;
   const was = seat !== null;
+  if (!p && seatDrop !== 0) {
+    // Слезла (тащат или окно пропало): посадочный сдвиг становится частью тела, окно не прыгает.
+    body.y += seatDrop;
+    seatDrop = 0;
+  }
   seat = p;
   if (was !== (p !== null)) hostEl?.classList.toggle("is-sitting", p !== null);
   const id = p?.id ?? 0;
@@ -115,44 +150,99 @@ function setSeat(p: Platform | null): void {
   }
 }
 
-/** Rust уже сдвинул окно пета вместе с окном-опорой: синхронизируем физику, чтобы JS не вернул её назад. */
-void win.listen<{ dx: number; dy: number }>("seat-moved", (e) => {
+/** Окно пета там, где оно на самом деле (его двигает Rust): тело в JS приводим к нему. */
+function syncToWindow(x: number, y: number): void {
+  body.x = x;
+  body.y = y - seatDrop;
+  sentX = x;
+  sentY = y;
+}
+
+/** Rust уже сдвинул окно пета вместе с окном-опорой; присылает его новую абсолютную позицию. */
+void win.listen<{ x: number; y: number }>("seat-moved", (e) => {
   if (!seat || dragging) return;
-  body.x += e.payload.dx;
-  body.y += e.payload.dy;
-  sentX = Math.round(body.x);
-  sentY = Math.round(body.y);
+  syncToWindow(e.payload.x, e.payload.y);
   lastSeatMove = performance.now();
 });
 
 /** Берёт свежий список краёв окон и проверяет, что под Орфеей всё ещё есть её окно. */
 async function refreshLedges(sh: Rect): Promise<void> {
+  let scan: { ledges: Ledge[]; pet: [number, number] | null };
   try {
-    const list = await invoke<Ledge[]>("list_ledges");
-    ledges = list.map((l) => ({ id: l.id, left: l.left, right: l.right, top: l.y, wx: l.wx }));
+    scan = await invoke<typeof scan>("list_ledges");
   } catch (err) {
-    ledges = [];
+    // Сбой опроса не повод ронять её с окна: оставляем прежние края до следующего раза.
     const text = String(err);
     if (text !== lastLedgeError) {
       lastLedgeError = text;
       console.error("Орфея: не удалось получить окна-опоры.", err);
     }
+    return;
   }
-  if (!seat) return;
+  ledges = scan.ledges.map((l) => ({ id: l.id, left: l.left, right: l.right, top: l.y, wx: l.wx }));
+  if (!seat || dragging) return;
+  // Сверяемся с настоящим положением окна: событие могло потеряться или прийти позже.
+  if (scan.pet) syncToWindow(scan.pet[0], scan.pet[1]);
 
   const cx = centerX(body, sh);
   const slack = SEAT_SLACK_LOGICAL * dpr();
   const under = ledges.find((p) => p.id === seat?.id && cx >= p.left - slack && cx <= p.right + slack);
   if (under) {
     seat = under; // тот же id: без повторной подписки
-  } else {
+    seatMisses = 0;
+  } else if (++seatMisses >= SEAT_LOST_SCANS) {
     // Окно закрыли, свернули, развернули на весь экран или перекрыли место под ней: падаем.
+    // Не с первого промаха: мимолётные оверлеи системы не должны её ронять.
+    seatMisses = 0;
     setSeat(null);
     settled = false;
   }
 }
 let grabX = 0;
 let grabY = 0;
+/** За какую руку её держат при перетаскивании; null — ещё не выбрана (или рук у модели нет). */
+let grabHand: "left" | "right" | null = null;
+/** Сколько секунд держим за текущую руку (первые HAND_BLEND_S — плавный переезд на ладонь). */
+let handBlend = 0;
+/** Откуда (физ. px от угла окна) точка хвата начала переезд на ладонь. */
+let blendFromX = 0;
+let blendFromY = 0;
+
+/**
+ * Пока Орфею тащат, точка хвата (grabX/grabY, физ. px от угла окна) плавно переезжает с места клика
+ * на ладонь, и дальше каждый кадр следует за ней: анимация двигает руку, а под курсором остаётся ладонь.
+ * Берётся рука, что выше; на другую переключаемся, только если она заметно выше (без дрожания).
+ */
+function followHand(dt: number): void {
+  const pts = engine?.getHandPoints();
+  if (!pts || !rectCss) return;
+  const { left, right } = pts;
+  const switchGap = (rectCss.bottom - rectCss.top) * HAND_SWITCH;
+  const was = grabHand;
+  if (left && right) {
+    if (grabHand === null) grabHand = left.y <= right.y ? "left" : "right";
+    else if (grabHand === "left" && right.y < left.y - switchGap) grabHand = "right";
+    else if (grabHand === "right" && left.y < right.y - switchGap) grabHand = "left";
+  } else {
+    grabHand = left ? "left" : right ? "right" : null;
+  }
+  if (grabHand !== was) {
+    // Взялась (или перехватилась другой рукой): переезд начинается с того места, где точка хвата сейчас.
+    handBlend = 0;
+    blendFromX = grabX;
+    blendFromY = grabY;
+  }
+  const p = grabHand ? pts[grabHand] : null;
+  if (!p) return;
+  const s = dpr();
+  // От точки старта к живой ладони по плавной кривой (мягкое начало и конец). В конце точка ровно
+  // на ладони, без доводки рывком; дальше ладонь строго под курсором.
+  handBlend += dt;
+  const t = Math.min(1, handBlend / HAND_BLEND_S);
+  const e = t * t * (3 - 2 * t);
+  grabX = blendFromX + (p.x * s - blendFromX) * e;
+  grabY = blendFromY + (p.y * s - blendFromY) * e;
+}
 let settled = false;
 let ignoring = true;
 let sentX = Number.NaN;
@@ -199,7 +289,7 @@ async function refreshArea(): Promise<void> {
 
 async function moveWindow(): Promise<void> {
   const x = Math.round(body.x);
-  const y = Math.round(body.y);
+  const y = Math.round(body.y + seatDrop);
   if (x === sentX && y === sentY) return;
   sentX = x;
   sentY = y;
@@ -223,7 +313,7 @@ function isOverModel(cx: number, cy: number): boolean {
   const s = dpr();
   const inset = (rectCss.right - rectCss.left) * HIT_SHRINK;
   const x = (cx - body.x) / s;
-  const y = (cy - body.y) / s;
+  const y = (cy - body.y - seatDrop) / s;
   return x >= rectCss.left + inset && x <= rectCss.right - inset && y >= rectCss.top && y <= rectCss.bottom;
 }
 
@@ -257,9 +347,9 @@ async function tick(now: number): Promise<void> {
   const sh = shape();
   if (dragging) {
     if (cursor) {
+      followHand(dt);
       body.x = cursor.x - grabX;
       body.y = cursor.y - grabY;
-      clampToArea(body, sh, area);
       body.vy = 0;
       settled = false;
     }
@@ -281,7 +371,37 @@ async function tick(now: number): Promise<void> {
   }
 
   // Пока Орфея стоит, хватает редких кадров (дыхание и моргание); при движении нужна плавность.
-  const moving = dragging || !settled || now - lastSeatMove < SEAT_MOVE_HOLD_MS;
+  // Что делает Орфея: по этому аниматор выбирает слот. Отпустили из рук — падение сразу (без короткого
+  // «покоя» между перетаскиванием и падением). Сорвалась с места сама — падение не сразу, чтобы спуск
+  // на пару пикселей не дёргал анимацию.
+  if (!dragging && !settled && !seat) {
+    if (fallSince < 0) fallSince = now;
+  } else fallSince = -1;
+  const airborne = fallSince >= 0;
+  const animState: AnimSlot = dragging
+    ? "drag"
+    : seat
+      ? "sit"
+      : airborne && (lastAnimState === "drag" || lastAnimState === "fall" || now - fallSince >= FALL_ANIM_DELAY_MS)
+        ? "fall"
+        : "idle";
+  lastAnimState = animState;
+  engine?.setAnimState(animState);
+
+  // Сидя на окне, опускаем окно пета так, чтобы на край пришёлся таз, а не ступни. Высота таза берётся
+  // из сидячей анимации; без неё 0 (стоит на краю). Плавно, чтобы не было скачка во время перехода.
+  const modelH = rectCss ? (rectCss.bottom - rectCss.top) * dpr() : 0;
+  const dropTarget = seat ? Math.max(0, (engine?.getSeatHipsFrac() ?? 0) - SEAT_SINK) * modelH : 0;
+  const dropDiff = dropTarget - seatDrop;
+  seatDrop = Math.abs(dropDiff) < 0.5 ? dropTarget : seatDrop + dropDiff * Math.min(1, dt * 8);
+
+  // Пока играет анимация, нужна полная частота: на экономной любая анимация идёт рывками.
+  const moving =
+    dragging ||
+    !settled ||
+    now - lastSeatMove < SEAT_MOVE_HOLD_MS ||
+    Math.abs(dropTarget - seatDrop) > 0.5 ||
+    (engine?.isAnimating() ?? false);
   engine?.setMaxFps(moving ? graphics.activeFps : graphics.idleFps);
 
   await moveWindow();
@@ -311,6 +431,7 @@ function frame(now: number): void {
 
 function startDrag(e: PointerEvent): void {
   if (e.button !== 0 || dragging || !hostEl) return;
+  setSeat(null); // посадочный сдвиг окна переходит в само тело: модель под курсором не прыгнет
   dragging = true;
   settled = false;
   grabX = e.clientX * dpr();
@@ -322,6 +443,7 @@ function startDrag(e: PointerEvent): void {
 function endDrag(): void {
   if (!dragging) return;
   dragging = false;
+  grabHand = null;
   hostEl?.classList.remove("is-grabbed");
   // Бросков нет: отпущенная Орфея просто падает прямо вниз под действием гравитации.
   body.vy = 0;
@@ -335,6 +457,15 @@ function endDrag(): void {
 
 function applyTuning(): void {
   if (engine && modelName) engine.setTuning(loadTuning(modelName));
+}
+
+/** Список анимаций из вкладки «Анимации» → движок. Сами файлы он прочитает, когда понадобятся. */
+async function syncAnims(): Promise<void> {
+  try {
+    engine?.setAnimLibrary(await listAnims());
+  } catch (err) {
+    console.error("Орфея: не удалось прочитать анимации.", err);
+  }
 }
 
 async function loadModel(): Promise<void> {
@@ -374,7 +505,7 @@ async function main(): Promise<void> {
   hostEl = host;
 
   try {
-    engine = new AvatarEngine(host, { controls: false, lite: true });
+    engine = new AvatarEngine(host, { controls: false, lite: true, fill: FILL });
   } catch (err) {
     console.error("Орфея: WebGL недоступен, пет не запущен.", err);
     return;
@@ -390,6 +521,8 @@ async function main(): Promise<void> {
   host.addEventListener("lostpointercapture", endDrag);
 
   onAvatarModelChanged(() => void loadModel());
+  void syncAnims();
+  onAvatarAnimsChanged(() => void syncAnims());
   onAvatarTuningChanged(applyTuning);
   onAvatarGraphicsChanged(applyGraphics);
 

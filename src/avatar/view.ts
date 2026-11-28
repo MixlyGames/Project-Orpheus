@@ -261,6 +261,7 @@ export function initAvatarView(): void {
     use: useModel,
     activeId: () => (loaded ? libraryId(loaded.fileName, loaded.size) : null),
     busy: () => busy,
+    engine: () => engine,
     clearActive: clearModel,
   });
 

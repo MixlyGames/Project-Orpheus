@@ -24,6 +24,9 @@ pub fn pet_hwnd(app: &AppHandle) -> isize {
 #[cfg(not(windows))]
 pub mod imp {
     #[tauri::command]
+    pub fn clip_cursor(_rect: Option<[i32; 4]>) {}
+
+    #[tauri::command]
     pub fn seat_watch(_app: tauri::AppHandle, _target: isize) {}
 }
 
@@ -46,8 +49,9 @@ pub mod imp {
 
     #[derive(Clone, serde::Serialize)]
     struct SeatMoved {
-        dx: i32,
-        dy: i32,
+        /// Новое положение окна пета (физические пиксели).
+        x: i32,
+        y: i32,
     }
 
     struct Watch {
@@ -121,25 +125,52 @@ pub mod imp {
 
         let pet = HWND(pet as *mut c_void);
         let mut pr = RECT::default();
-        unsafe {
-            if GetWindowRect(pet, &mut pr).is_ok() {
-                let _ = SetWindowPos(
-                    pet,
-                    None,
-                    pr.left + dx,
-                    pr.top + dy,
-                    0,
-                    0,
-                    SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
-                );
+        let (x, y) = unsafe {
+            if GetWindowRect(pet, &mut pr).is_err() {
+                return;
             }
+            let (x, y) = (pr.left + dx, pr.top + dy);
+            let _ = SetWindowPos(pet, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            (x, y)
+        };
+        // В JS шлём не каждое событие (их сотни в секунду, очередь не успевала разбираться и положение
+        // в JS отставало от настоящего), а не чаще раза в кадр, и сразу абсолютную позицию: пропущенные
+        // события ничего не портят. Последнюю позицию JS всё равно сверит при опросе краёв.
+        let now = now_ms();
+        if now.saturating_sub(LAST_EMIT.load(Ordering::Relaxed)) < EMIT_EVERY_MS {
+            return;
         }
+        LAST_EMIT.store(now, Ordering::Relaxed);
         if let Some(app) = APP.get() {
-            let _ = app.emit_to("pet", "seat-moved", SeatMoved { dx, dy });
+            let _ = app.emit_to("pet", "seat-moved", SeatMoved { x, y });
         }
     }
 
+    static LAST_EMIT: AtomicU64 = AtomicU64::new(0);
+    const EMIT_EVERY_MS: u64 = 16;
+
+    fn now_ms() -> u64 {
+        static START: OnceLock<std::time::Instant> = OnceLock::new();
+        START.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64 + EMIT_EVERY_MS
+    }
+
     /// РќР°С‡Р°С‚СЊ СЃР»РµРґРёС‚СЊ Р·Р° РѕРєРЅРѕРј `target` (0 вЂ” РїРµСЂРµСЃС‚Р°С‚СЊ). РџРѕРІС‚РѕСЂРЅС‹Р№ РІС‹Р·РѕРІ Р·Р°РјРµРЅСЏРµС‚ РїСЂРµР¶РЅСЋСЋ РїРѕРґРїРёСЃРєСѓ.
+    /// Держит курсор в прямоугольнике [left, top, right, bottom] (физ. пиксели); None — отпускает.
+    /// Пока Орфею тащат, курсор нельзя увести туда, куда не может уехать она: он остаётся на ладони.
+    #[tauri::command]
+    pub fn clip_cursor(rect: Option<[i32; 4]>) {
+        use windows::Win32::UI::WindowsAndMessaging::ClipCursor;
+        unsafe {
+            let _ = match rect {
+                Some([l, t, r, b]) => {
+                    let rc = RECT { left: l, top: t, right: r.max(l + 1), bottom: b.max(t + 1) };
+                    ClipCursor(Some(&rc as *const RECT))
+                }
+                None => ClipCursor(None),
+            };
+        }
+    }
+
     #[tauri::command]
     pub fn seat_watch(app: AppHandle, target: isize) {
         let _ = APP.set(app.clone());

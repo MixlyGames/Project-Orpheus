@@ -11,6 +11,8 @@ import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import { motionReduced } from "../settings";
 import { looksLikeFbx, packBundle, unpackBundle, type BundleFile } from "./bundle";
 import type { Avatar, AvatarFraming } from "./types";
+import type { AnimEntry, AnimSlot } from "./anim-store";
+import { Animator, collectBoneTargets, collectVrmTargets } from "./animator";
 
 export interface ModelInfo {
   /** Название из метаданных модели (может быть пустым). */
@@ -255,6 +257,10 @@ function disposeObject(root: THREE.Object3D): void {
   });
 }
 
+/** Временные векторы для getHandPoints: без новых объектов на каждый кадр. */
+const HAND_A = new THREE.Vector3();
+const HAND_B = new THREE.Vector3();
+
 export class AvatarEngine implements Avatar {
   /** Вызывается примерно дважды в секунду, пока идёт отрисовка. */
   onStats: ((fps: number) => void) | null = null;
@@ -281,6 +287,73 @@ export class AvatarEngine implements Avatar {
   private baseDistance = 3;
   private zoom = 1;
   private dragging = false;
+  /** Анимации текущей модели (animator.ts); пересоздаётся при каждой загрузке модели. */
+  private fill = 1.2;
+  private animator: Animator | null = null;
+  private animLib: AnimEntry[] = [];
+  private animState: AnimSlot = "idle";
+
+  /** Список анимаций из вкладки «Анимации». Файлы читаются лениво, когда их слот понадобится. */
+  setAnimLibrary(list: AnimEntry[]): void {
+    this.animLib = list;
+    this.animator?.setLibrary(list);
+  }
+
+  /** Что сейчас делает аватар: покой, перетаскивание, падение, сидение… */
+  setAnimState(state: AnimSlot): void {
+    this.animState = state;
+    this.animator?.setState(state);
+  }
+
+  /** Высота таза над землёй в позе сидения (доля роста модели); 0, если сейчас не сидит. */
+  getSeatHipsFrac(): number {
+    return this.animator?.seatHipsFrac() ?? 0;
+  }
+
+  /** Кости ладоней: кисть и основание среднего пальца (ладонь между ними). */
+  private hands: Record<"left" | "right", [THREE.Object3D | null, THREE.Object3D | null]> = {
+    left: [null, null],
+    right: [null, null],
+  };
+
+  /** Играет ли сейчас клип анимации: тогда пету нужна полная частота кадров, иначе движение рывками. */
+  isAnimating(): boolean {
+    return this.animator?.playing ?? false;
+  }
+
+  /**
+   * Где ладони на холсте (CSS-пиксели от левого верхнего угла). Пету нужно, чтобы при перетаскивании
+   * под курсором была ладонь. null для руки, которой у модели нет.
+   */
+  getHandPoints(): Record<"left" | "right", { x: number; y: number } | null> {
+    const w = this.host.clientWidth;
+    const h = this.host.clientHeight;
+    const out: Record<"left" | "right", { x: number; y: number } | null> = { left: null, right: null };
+    if (w === 0 || h === 0 || !this.modelRoot) return out;
+    // Без обхода всей сцены: getWorldPosition обновляет только цепочку родителей кисти.
+    const a = HAND_A;
+    const b = HAND_B;
+    for (const side of ["left", "right"] as const) {
+      const [hand, finger] = this.hands[side];
+      if (!hand) continue;
+      hand.getWorldPosition(a);
+      if (finger) a.lerp(finger.getWorldPosition(b), 0.6);
+      a.project(this.camera);
+      out[side] = { x: (a.x * 0.5 + 0.5) * w, y: (-a.y * 0.5 + 0.5) * h };
+    }
+    return out;
+  }
+
+  private startAnimator(root: THREE.Object3D, targets: Map<string, THREE.Object3D>): void {
+    this.animator?.dispose();
+    for (const side of ["left", "right"] as const) {
+      this.hands[side] = [targets.get(`${side}Hand`) ?? null, targets.get(`${side}MiddleProximal`) ?? null];
+    }
+    this.animator = targets.size > 0 ? new Animator(root, this.pivot, targets) : null;
+    if (!this.animator) return;
+    this.animator.setState(this.animState);
+    this.animator.setLibrary(this.animLib);
+  }
   private lastX = 0;
   private frames = 0;
   private fpsTime = 0;
@@ -296,8 +369,11 @@ export class AvatarEngine implements Avatar {
    */
   constructor(
     private host: HTMLElement,
-    options: { controls?: boolean; lite?: boolean } = {},
+    options: { controls?: boolean; lite?: boolean; fill?: number } = {},
   ) {
+    // fill: сколько ростов модели помещается в кадр по высоте (по умолчанию 1.2). Пету нужно больше:
+    // в анимациях руки уходят далеко за бокс позы покоя.
+    if (options.fill) this.fill = options.fill;
     // lite (окно-пет): потолок разрешения 1.5 и предпочтение встроенной видеокарте. MSAA оставлен:
     // без него мелкие детали лица рвутся. Основная экономия идёт за счёт ограничения FPS.
     const lite = options.lite === true;
@@ -598,6 +674,7 @@ export class AvatarEngine implements Avatar {
     this.nextBlink = 2;
     this.blinkT = -1;
     this.frameModel();
+    this.startAnimator(wrap, collectBoneTargets(wrap));
 
     if (missing.size > 0 && stillMissing) {
       const list = Array.from(missing);
@@ -726,10 +803,12 @@ export class AvatarEngine implements Avatar {
     if (!f) return;
     this.time += dt;
 
+    const playing = this.animator?.update(dt) ?? false;
     if (!motionReduced()) {
+      // Под клипом дыхание добавляется поверх его позы (вполсилы), без клипа — к позе покоя.
       const breath = Math.sin(this.time * 1.8) * this.tuning.breath;
-      if (f.spine) f.spine.rotation.x = f.spineBase + breath;
-      if (f.chest) f.chest.rotation.x = f.chestBase + breath;
+      if (f.spine) f.spine.rotation.x = playing ? f.spine.rotation.x + breath * 0.5 : f.spineBase + breath;
+      if (f.chest) f.chest.rotation.x = playing ? f.chest.rotation.x + breath * 0.5 : f.chestBase + breath;
     }
 
     if (this.tuning.autoBlink && f.blinkNames.length > 0) {
@@ -770,6 +849,7 @@ export class AvatarEngine implements Avatar {
     this.nextBlink = 2;
     this.blinkT = -1;
     this.frameModel();
+    this.startAnimator(vrm.scene, collectVrmTargets(vrm));
 
     const meta = vrm.meta;
     return meta.metaVersion === "0"
@@ -778,6 +858,9 @@ export class AvatarEngine implements Avatar {
   }
 
   clearModel(): void {
+    this.animator?.dispose();
+    this.animator = null;
+    this.hands = { left: [null, null], right: [null, null] };
     if (this.fbx) this.disposeFbx();
     if (!this.vrm) return;
     this.pivot.remove(this.vrm.scene);
@@ -842,17 +925,21 @@ export class AvatarEngine implements Avatar {
     this.time += dt;
 
     const humanoid = vrm.humanoid;
-    const leftArm = humanoid.getNormalizedBoneNode("leftUpperArm");
-    const rightArm = humanoid.getNormalizedBoneNode("rightUpperArm");
-    if (leftArm) leftArm.rotation.z = this.tuning.armDown;
-    if (rightArm) rightArm.rotation.z = -this.tuning.armDown;
+    // Играет клип: позу задаёт он, руки не трогаем, а дыхание добавляем поверх (вполсилы).
+    const playing = this.animator?.update(dt) ?? false;
+    if (!playing) {
+      const leftArm = humanoid.getNormalizedBoneNode("leftUpperArm");
+      const rightArm = humanoid.getNormalizedBoneNode("rightUpperArm");
+      if (leftArm) leftArm.rotation.z = this.tuning.armDown;
+      if (rightArm) rightArm.rotation.z = -this.tuning.armDown;
+    }
 
     if (!motionReduced()) {
       const breath = Math.sin(this.time * 1.8) * this.tuning.breath;
       const spine = humanoid.getNormalizedBoneNode("spine");
       const chest = humanoid.getNormalizedBoneNode("chest");
-      if (spine) spine.rotation.x = breath;
-      if (chest) chest.rotation.x = breath;
+      if (spine) spine.rotation.x = playing ? spine.rotation.x + breath * 0.5 : breath;
+      if (chest) chest.rotation.x = playing ? chest.rotation.x + breath * 0.5 : breath;
     }
 
     if (this.tuning.autoBlink) {
@@ -905,7 +992,7 @@ export class AvatarEngine implements Avatar {
 
     // visible: сколько метров по вертикали должно поместиться в кадр.
     const targetPos = center.clone();
-    let visible = height * 1.2;
+    let visible = height * this.fill;
     if (portrait) {
       // Портрет для карточки: голова целиком, шея и самый верх плеч.
       targetPos.y = headPos.y - height * 0.035;

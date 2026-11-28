@@ -191,3 +191,41 @@
 .avatar-lib-clear.is-armed {
   color: #ff6b6b;
 }
+
+/* ---------- Вкладка «Анимации» ---------- */
+.anim-slot + .anim-slot { margin-top: 6px; }
+.anim-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0 6px 12px;
+}
+.anim-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  opacity: 0.85;
+}
+.anim-select {
+  font: inherit;
+  font-size: 12px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 6px;
+  padding: 3px 6px;
+}
+.anim-select option { color: initial; }
+.anim-del {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.5;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.anim-del:hover { opacity: 1; }

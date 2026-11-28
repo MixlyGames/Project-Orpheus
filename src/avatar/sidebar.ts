@@ -10,6 +10,7 @@ import "../model/model.css";
 import "./sidebar.css";
 import { describeError, log } from "../log";
 import type { AvatarEngine, ModelInfo } from "./engine";
+import { initAnimPane, leaveAnimPane, refresh as refreshAnims } from "./anim-pane";
 import { loadGraphics, resetGraphics, saveGraphics, type Graphics } from "./graphics-store";
 import {
   getLibraryData,
@@ -22,7 +23,7 @@ import {
   type LibraryEntry,
 } from "./store";
 
-type TabId = "stage" | "models" | "config";
+type TabId = "stage" | "models" | "config" | "anims";
 
 /** Версия кадрирования бюста (см. captureBust). Повысишь число, и все бюсты переснимутся сами. */
 const THUMB_VERSION = 2;
@@ -38,6 +39,8 @@ export interface SidebarHooks {
   activeId: () => string | null;
   /** Идёт ли загрузка: пока идёт, карточки нельзя выбирать. */
   busy: () => boolean;
+  /** Движок сцены: на нём вкладка «Анимации» проверяет анимации. */
+  engine: () => AvatarEngine | null;
 }
 
 let hooks: SidebarHooks | null = null;
@@ -73,6 +76,8 @@ function initTabs(view: HTMLElement): void {
     }
     if (id === "models") void refreshCards();
     if (id === "config") syncGraphics();
+    if (id === "anims") void refreshAnims();
+    else leaveAnimPane();
   }
 
   tabs.forEach((tab, i) => {
@@ -321,6 +326,7 @@ export function showAvatarSidebar(): void {
   if (!root) return;
   void refreshCards();
   syncGraphics();
+  void refreshAnims();
 }
 
 export function initAvatarSidebar(h: SidebarHooks): void {
@@ -336,5 +342,6 @@ export function initAvatarSidebar(h: SidebarHooks): void {
   view.querySelector<HTMLButtonElement>("#avatar-lib-add")?.addEventListener("click", () => h.pick());
   initClearAll(view);
   initGraphics(view);
+  initAnimPane(view, h.engine);
   initTabs(view);
 }

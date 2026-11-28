@@ -2,6 +2,13 @@
 //! Края, перекрытые окнами выше по Z-порядку, вырезаются, чтобы сидеть можно было только на видимой части.
 //! Координаты физические (как у окна пета), ось Y вниз.
 
+/// Результат опроса: края окон и где сейчас на самом деле окно пета ([x, y], физические пиксели).
+#[derive(serde::Serialize)]
+pub struct Scan {
+    pub ledges: Vec<Ledge>,
+    pub pet: Option<[i32; 2]>,
+}
+
 #[derive(serde::Serialize)]
 pub struct Ledge {
     /// Дескриптор окна: по нему пет узнаёт «своё» окно, когда его двигают, и едет вместе с ним.
@@ -19,14 +26,14 @@ const MIN_LEDGE: i32 = 80;
 
 #[cfg(windows)]
 #[tauri::command]
-pub fn list_ledges(app: tauri::AppHandle) -> Vec<Ledge> {
+pub fn list_ledges(app: tauri::AppHandle) -> Scan {
     use std::ffi::c_void;
     use windows::core::BOOL;
     use windows::Win32::Foundation::{HWND, LPARAM, RECT};
     use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetWindowLongW, GetWindowTextLengthW, IsIconic, IsWindowVisible,
-        IsZoomed, GWL_EXSTYLE, WS_EX_TOOLWINDOW,
+        EnumWindows, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, IsIconic, IsWindowVisible,
+        GetClassNameW, IsZoomed, GWL_EXSTYLE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
     };
 
     unsafe extern "system" fn collect(hwnd: HWND, lp: LPARAM) -> BOOL {
@@ -41,7 +48,7 @@ pub fn list_ledges(app: tauri::AppHandle) -> Vec<Ledge> {
 
     unsafe {
         if EnumWindows(Some(collect), LPARAM(&mut hwnds as *mut Vec<HWND> as isize)).is_err() {
-            return out;
+            return Scan { ledges: out, pet: None };
         }
         // EnumWindows идёт сверху вниз по Z-порядку: всё, что уже в covers, лежит выше текущего окна.
         for hwnd in hwnds {
@@ -50,6 +57,17 @@ pub fn list_ledges(app: tauri::AppHandle) -> Vec<Ledge> {
             }
             if hwnd.0 as isize == pet {
                 continue; // окно самого пета не опора и не помеха; главное окно приложения — обычная опора
+            }
+            // Служебные оверлеи (панель раскладок Windows 11 у верхнего края экрана, подсказки, всплывашки)
+            // не берут фокус или пропускают клики сквозь себя: это не окна, они ничего не перекрывают.
+            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+            if ex & (WS_EX_NOACTIVATE.0 | WS_EX_TRANSPARENT.0) != 0 {
+                continue;
+            }
+            let mut class = [0u16; 64];
+            let len = GetClassNameW(hwnd, &mut class);
+            if len > 0 && String::from_utf16_lossy(&class[..len as usize]) == "XamlExplorerHostIslandWindow" {
+                continue;
             }
             let mut cloaked = 0u32;
             let _ = DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &mut cloaked as *mut u32 as *mut c_void, 4);
@@ -70,7 +88,7 @@ pub fn list_ledges(app: tauri::AppHandle) -> Vec<Ledge> {
                 continue;
             }
 
-            let tool = (GetWindowLongW(hwnd, GWL_EXSTYLE) as u32) & WS_EX_TOOLWINDOW.0 != 0;
+            let tool = ex & WS_EX_TOOLWINDOW.0 != 0;
             // Опора: обычное окно с заголовком, не развёрнутое на весь экран.
             if !tool && !IsZoomed(hwnd).as_bool() && GetWindowTextLengthW(hwnd) > 0 {
                 let mut segs = vec![(r.left, r.right)];
@@ -92,13 +110,20 @@ pub fn list_ledges(app: tauri::AppHandle) -> Vec<Ledge> {
             covers.push(r);
         }
     }
-    out
+    // Настоящее положение окна пета: JS сверяется с ним, а не с накопленными событиями.
+    let mut pr = RECT::default();
+    let pet_pos = if pet != 0 && unsafe { GetWindowRect(HWND(pet as *mut c_void), &mut pr) }.is_ok() {
+        Some([pr.left, pr.top])
+    } else {
+        None
+    };
+    Scan { ledges: out, pet: pet_pos }
 }
 
 #[cfg(not(windows))]
 #[tauri::command]
-pub fn list_ledges(_app: tauri::AppHandle) -> Vec<Ledge> {
-    Vec::new()
+pub fn list_ledges(_app: tauri::AppHandle) -> Scan {
+    Scan { ledges: Vec::new(), pet: None }
 }
 
 /// Вычитает отрезок [cl, cr) из набора отрезков.
