@@ -13,6 +13,7 @@ import { looksLikeFbx, packBundle, unpackBundle, type BundleFile } from "./bundl
 import type { Avatar, AvatarFraming } from "./types";
 import type { AnimEntry, AnimSlot } from "./anim-store";
 import { Animator, collectBoneTargets, collectVrmTargets } from "./animator";
+import { MOUTH_KEYS, type Mouth } from "./lipsync";
 
 export interface ModelInfo {
   /** Название из метаданных модели (может быть пустым). */
@@ -1018,8 +1019,36 @@ export class AvatarEngine implements Avatar {
       }
     }
 
+    this.applyMouth(vrm);
     this.applySway();
     vrm.update(dt);
+  }
+
+  // ---------- Липсинк ----------
+
+  /** Веса гласных рта (0–1) от липсинка; null — рот закрыт, выражения не трогаем. */
+  private mouth: Mouth | null = null;
+  /** Рот только что закрылся: один раз обнулить гласные, дальше не трогать. */
+  private mouthReset = false;
+
+  /** Липсинк сообщает форму рта (каждый кадр, пока звучит голос); null — замолчала. */
+  setMouth(m: Mouth | null): void {
+    if (!m && this.mouth) this.mouthReset = true;
+    this.mouth = m;
+  }
+
+  /** Говорит ли сейчас (пету нужна полная частота кадров, иначе рот дёргается рывками). */
+  isSpeaking(): boolean {
+    return this.mouth !== null;
+  }
+
+  private applyMouth(vrm: VRM): void {
+    const em = vrm.expressionManager;
+    if (!em) return;
+    const m = this.mouth;
+    if (!m && !this.mouthReset) return;
+    for (const key of MOUTH_KEYS) em.setValue(key, m ? m[key] : 0);
+    this.mouthReset = false;
   }
 
   /** Переносит холст в другой контейнер (вкладка «Аватар», квадрат в чате) и ставит нужный план. */

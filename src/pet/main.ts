@@ -30,6 +30,7 @@ import {
 } from "../avatar/channel";
 import { AvatarEngine } from "../avatar/engine";
 import { loadGraphics, QUALITY_RATIO, type Graphics } from "../avatar/graphics-store";
+import { onRemoteMouth } from "../avatar/lipsync";
 import { loadSavedModel } from "../avatar/store";
 import { loadTuning } from "../avatar/tuning-store";
 import { centerX, step, type Body, type Platform, type Rect } from "./physics";
@@ -432,7 +433,8 @@ async function tick(now: number): Promise<void> {
     now - lastSeatMove < SEAT_MOVE_HOLD_MS ||
     now - lastPhysMove < SPRING_TAIL_MS ||
     Math.abs(dropTarget - seatDrop) > 0.5 ||
-    (engine?.isAnimating() ?? false);
+    (engine?.isAnimating() ?? false) ||
+    (engine?.isSpeaking() ?? false); // говорит: рот на экономной частоте дёргался бы рывками
   engine?.setMaxFps(moving ? graphics.activeFps : graphics.idleFps);
 
   await moveWindow();
@@ -558,6 +560,8 @@ async function main(): Promise<void> {
   onAvatarModelChanged(() => void loadModel());
   void syncAnims();
   onAvatarAnimsChanged(() => void syncAnims());
+  // Липсинк: звук играет в главном окне, сюда приходит только форма рта.
+  onRemoteMouth((m) => engine?.setMouth(m));
   onAvatarTuningChanged(applyTuning);
   onAvatarGraphicsChanged(applyGraphics);
 

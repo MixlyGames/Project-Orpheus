@@ -6,7 +6,8 @@
 
 import "./gemini.css";
 import { describeError, log } from "../log";
-import { listGeminiModels, pingGemini, ProviderError, type GeminiModelInfo } from "../llm";
+import { ProviderError } from "../llm";
+import { listGeminiModels, pingGemini, type GeminiModelInfo } from "../providers/gemini";
 import { loadGeminiConfig, saveGeminiConfig } from "../llm-config";
 import { getSettings, onSettings } from "../settings";
 import { mountDropdown, type DropdownOption } from "../ui/dropdown";

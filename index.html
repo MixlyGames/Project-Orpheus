@@ -480,6 +480,19 @@
                     </div>
                     <div id="avatar-anim-slots"></div>
                   </section>
+                  <!-- Липсинк (прототип): звук из файла → форма рта (src/avatar/lipsync.ts). -->
+                  <section class="panel">
+                    <h3 class="panel-title">Липсинк · прототип</h3>
+                    <div class="row">
+                      <div class="row-text">
+                        <p class="row-title">Проверить на аудио</p>
+                        <p class="row-desc">Любая запись речи (mp3, wav, ogg): Орфея проговорит её ртом здесь и на рабочем столе. Пока только для VRM.</p>
+                      </div>
+                      <button class="btn" type="button" id="avatar-lip-play">Выбрать аудио…</button>
+                      <button class="btn" type="button" id="avatar-lip-stop" hidden>Стоп</button>
+                      <input type="file" id="avatar-lip-file" accept="audio/*,.mp3,.wav,.ogg" hidden />
+                    </div>
+                  </section>
                 </section>
                 </div>
               </div>

@@ -153,6 +153,8 @@ export function getSettings(): Settings {
 
 export function updateSettings(patch: Partial<Settings>): void {
   current = { ...current, ...patch };
+  // Оттенок привязан к схеме: если схему сменили отдельно (без оттенка), оттенок сбрасываем.
+  if (current.skin && SKIN_SCHEME[current.skin] !== current.theme) current.skin = "";
   current.bgDim = clamp(Math.round(current.bgDim), 0, 80);
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(current));

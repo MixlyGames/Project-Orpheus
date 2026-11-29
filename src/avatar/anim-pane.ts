@@ -3,6 +3,7 @@
 
 import { onAvatarAnimsChanged } from "./channel";
 import type { AvatarEngine } from "./engine";
+import { isLipPlaying, playLipAudio, stopLip } from "./lipsync";
 import {
   addAnim,
   ANIM_EXT,
@@ -149,4 +150,43 @@ export function initAnimPane(view: HTMLElement, engine: () => AvatarEngine | nul
   });
   onAvatarAnimsChanged(() => void refresh());
   void refresh();
+  initLipTest(view);
+}
+
+// ---------- Проверка липсинка на аудиофайле ----------
+
+function initLipTest(view: HTMLElement): void {
+  const play = view.querySelector<HTMLButtonElement>("#avatar-lip-play");
+  const stop = view.querySelector<HTMLButtonElement>("#avatar-lip-stop");
+  const input = view.querySelector<HTMLInputElement>("#avatar-lip-file");
+  if (!play || !stop || !input) return;
+
+  const setPlaying = (on: boolean): void => {
+    stop.hidden = !on;
+    play.textContent = on ? "Другое аудио…" : "Выбрать аудио…";
+  };
+
+  play.addEventListener("click", () => input.click());
+  stop.addEventListener("click", () => {
+    stopLip();
+    setPlaying(false);
+  });
+  input.addEventListener("change", () => {
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    void file
+      .arrayBuffer()
+      .then((data) =>
+        playLipAudio(data, (m) => {
+          getEngine()?.setMouth(m);
+          if (!m) setPlaying(false);
+        }),
+      )
+      .then(() => setPlaying(isLipPlaying()))
+      .catch((err: unknown) => {
+        setPlaying(false);
+        console.error(`Липсинк: не удалось проиграть «${file.name}».`, err);
+      });
+  });
 }

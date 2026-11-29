@@ -2,6 +2,7 @@ use tauri::Manager;
 
 mod platforms;
 mod seat;
+mod web;
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
@@ -58,7 +59,8 @@ pub fn run() {
             pet_set,
             platforms::list_ledges,
             seat::imp::seat_watch,
-            seat::imp::clip_cursor
+            seat::imp::clip_cursor,
+            web::web_search_html
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

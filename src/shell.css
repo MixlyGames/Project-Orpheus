@@ -1153,19 +1153,19 @@ body[data-nav="top"] .dock-thumb {
 .tiles {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 4px;
 }
 
 .tile {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 6px;
+  gap: 6px;
+  padding: 5px;
   font: inherit;
   color: var(--muted);
   border: 0;
-  border-radius: 18px;
+  border-radius: 14px;
   background: transparent;
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
@@ -1178,9 +1178,9 @@ body[data-nav="top"] .dock-thumb {
 
 .tile-prev {
   position: relative;
-  width: 96px;
-  height: 62px;
-  border-radius: 13px;
+  width: 68px;
+  height: 44px;
+  border-radius: 11px;
   border: 2px solid var(--line);
   overflow: hidden;
   transition: border-color 0.2s;
@@ -1189,10 +1189,10 @@ body[data-nav="top"] .dock-thumb {
 .tile-prev i {
   position: absolute;
   left: 50%;
-  bottom: 6px;
+  bottom: 5px;
   width: 52%;
-  height: 16px;
-  border-radius: 8px;
+  height: 11px;
+  border-radius: 6px;
   transform: translateX(-50%);
 }
 
@@ -1213,7 +1213,7 @@ body[data-nav="top"] .dock-thumb {
 }
 
 .tile-name {
-  font-size: 0.82rem;
+  font-size: 0.76rem;
 }
 
 .tile[aria-pressed="true"] {
@@ -1374,5 +1374,102 @@ body[data-nav="top"] .dock-thumb {
 :root[style*="--accent:"] .range input[type="range"]:focus-visible,
 :root[style*="--accent:"] .mod-link:focus-visible {
   outline-color: var(--accent);
+}
+
+/* ---------- Оттенки тем ----------
+   data-theme остаётся «dark» или «light» (на нём держатся все прочие правила),
+   а data-skin только переопределяет цвета. Селектор с двумя атрибутами сильнее базовых. */
+
+:root[data-theme][data-skin="graphite"] {
+  --bg: #17181b;
+  --text: #e6e7ea;
+  --muted: #8e9096;
+  --inset: rgba(0, 0, 0, 0.3);
+  --inset-strong: rgba(0, 0, 0, 0.42);
+  --glass: rgba(24, 25, 28, 0.58);
+  --title-a: #8a8c92;
+  --title-c: #9b9da3;
+  --selection: rgba(190, 192, 200, 0.26);
+  --selection-title: rgba(190, 192, 200, 0.2);
+}
+
+:root[data-theme][data-skin="midnight"] {
+  --bg: #070a14;
+  --text: #e4e8f5;
+  --muted: #838aa3;
+  --shadow-rgb: 0, 4, 20;
+  --inset: rgba(0, 6, 20, 0.35);
+  --inset-strong: rgba(0, 6, 20, 0.5);
+  --glass: rgba(8, 12, 26, 0.58);
+  --title-a: #7f89ad;
+  --title-c: #94a0c8;
+  --selection: rgba(150, 175, 255, 0.28);
+  --selection-title: rgba(150, 175, 255, 0.2);
+}
+
+:root[data-theme][data-skin="cream"] {
+  --bg: #f4efe4;
+  --text: #2b261d;
+  --muted: #6f6657;
+  --fg-rgb: 43, 38, 29;
+  --shadow-rgb: 70, 55, 30;
+  --inset: rgba(255, 252, 244, 0.6);
+  --inset-strong: rgba(255, 252, 244, 0.8);
+  --glass: rgba(255, 251, 240, 0.66);
+  --title-a: #6b6354;
+  --title-b: #1f1b13;
+  --title-c: #7d745f;
+  --selection: rgba(120, 90, 30, 0.22);
+  --selection-title: rgba(120, 90, 30, 0.16);
+}
+
+:root[data-theme][data-skin="mist"] {
+  --bg: #e9ecf2;
+  --text: #181b24;
+  --muted: #5a6072;
+  --fg-rgb: 24, 27, 36;
+  --shadow-rgb: 40, 50, 80;
+  --inset: rgba(248, 250, 255, 0.58);
+  --inset-strong: rgba(248, 250, 255, 0.78);
+  --glass: rgba(246, 248, 253, 0.64);
+  --title-a: #5a6072;
+  --title-b: #11141c;
+  --title-c: #6a7186;
+  --selection: rgba(50, 70, 130, 0.2);
+  --selection-title: rgba(50, 70, 130, 0.16);
+}
+
+/* Превью плиток тем */
+
+.tile-graphite {
+  background: linear-gradient(135deg, #222328, #131417);
+}
+
+.tile-graphite i {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.tile-midnight {
+  background: linear-gradient(135deg, #0f1730, #060a16);
+}
+
+.tile-midnight i {
+  background: rgba(160, 190, 255, 0.18);
+}
+
+.tile-cream {
+  background: linear-gradient(135deg, #faf5e9, #e4dac3);
+}
+
+.tile-cream i {
+  background: rgba(60, 45, 20, 0.16);
+}
+
+.tile-mist {
+  background: linear-gradient(135deg, #f2f4f9, #cfd6e6);
+}
+
+.tile-mist i {
+  background: rgba(30, 40, 70, 0.14);
 }
 

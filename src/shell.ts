@@ -626,6 +626,11 @@ function initAppearance(): void {
   const sync = (): void => {
     const s = getSettings();
     const acc = s.accent;
+    tiles.forEach((b) => {
+      const skin = b.dataset.skin ?? "";
+      const on = skin !== "" ? skin === s.skin : s.skin === "" && b.dataset.scheme === s.theme;
+      b.setAttribute("aria-pressed", String(on));
+    });
     swatches.forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.accent ?? "") === acc)));
     const preset = swatches.some((b) => (b.dataset.accent ?? "") === acc);
     custom?.parentElement?.classList.toggle("is-set", acc !== "" && !preset);
