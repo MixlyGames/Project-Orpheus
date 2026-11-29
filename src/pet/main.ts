@@ -52,8 +52,11 @@ const AREA_POLL_DRAG_MS = 150;
 const RECT_POLL_MS = 100;
 /** Пока Орфея стоит на опоре, раз в столько мс проверяем, не ушла ли опора из-под неё. */
 const SETTLED_RECHECK_MS = 250;
-/** Какую долю ширины по краям рамки модели не считаем «попаданием» (руки и волосы). */
-const HIT_SHRINK = 0.12;
+/**
+ * Насколько (доля размера) расширяем прямоугольник модели для грубой проверки: руки в анимациях выходят
+ * за рамку позы покоя. Точное попадание дальше решают пиксели модели (engine.isPickHit).
+ */
+const HIT_PAD = 0.25;
 /** Как часто спрашиваем у системы края окон, мс. Пока сидит на окне, чаще: чтобы ехать вместе с ним. */
 const LEDGE_POLL_MS = 300;
 // Пока сидит, за движением окна следит Rust по событию; опрос нужен только чтобы заметить, что окно
@@ -69,6 +72,13 @@ const SEAT_MOVE_HOLD_MS = 400;
 const SEAT_LOST_SCANS = 2;
 /** Таз чуть выше того, на чём сидишь: на столько (доля роста) окно опускаем меньше высоты таза. */
 const SEAT_SINK = 0.04;
+/** После последнего сдвига окна столько держим полную частоту кадров, пока волосы и одежда успокоятся, мс. */
+const SPRING_TAIL_MS = 1500;
+/** Амплитуда покачивания модели в покое, м (для физики волос и одежды). 0 = выключено. */
+const IDLE_SWAY = 0.02;
+let lastPx: number | null = null;
+let lastPy: number | null = null;
+let lastPhysMove = -Infinity;
 /** Сколько надо лететь, чтобы включилась анимация падения, мс. */
 const FALL_ANIM_DELAY_MS = 120;
 /** На сколько (доля роста) другая рука должна быть выше, чтобы перехватить ею. */
@@ -262,7 +272,8 @@ const dpr = (): number => window.devicePixelRatio || 1;
 function shape(): Rect {
   const s = dpr();
   if (!rectCss) return { left: 0, top: 0, right: WIDTH * s, bottom: HEIGHT * s };
-  const inset = (rectCss.right - rectCss.left) * HIT_SHRINK;
+  // Для физики (стены, центр) руки и волосы по краям рамки не считаем частью тела.
+  const inset = (rectCss.right - rectCss.left) * 0.12;
   return {
     left: (rectCss.left + inset) * s,
     top: rectCss.top * s,
@@ -307,14 +318,22 @@ async function setIgnore(value: boolean): Promise<void> {
   }
 }
 
-/** Наведён ли курсор (физические координаты экрана) на модель. */
+/**
+ * Наведён ли курсор (физические координаты экрана) на саму модель, а не на пустое место рядом.
+ * Сначала грубо: внутри прямоугольника модели (с запасом на руки в анимациях)? Если да, движок после
+ * кадра смотрит, нарисовано ли что-то под курсором. Пусто — клик проходит сквозь пет к окну под ним.
+ */
 function isOverModel(cx: number, cy: number): boolean {
-  if (!rectCss) return false;
+  if (!rectCss || !engine) return false;
   const s = dpr();
-  const inset = (rectCss.right - rectCss.left) * HIT_SHRINK;
   const x = (cx - body.x) / s;
   const y = (cy - body.y - seatDrop) / s;
-  return x >= rectCss.left + inset && x <= rectCss.right - inset && y >= rectCss.top && y <= rectCss.bottom;
+  const padX = (rectCss.right - rectCss.left) * HIT_PAD;
+  const padY = (rectCss.bottom - rectCss.top) * HIT_PAD;
+  const near =
+    x >= rectCss.left - padX && x <= rectCss.right + padX && y >= rectCss.top - padY && y <= rectCss.bottom + padY;
+  engine.setPickPoint(near ? { x, y } : null);
+  return near && engine.isPickHit();
 }
 
 // ---------- Кадр ----------
@@ -396,10 +415,22 @@ async function tick(now: number): Promise<void> {
   seatDrop = Math.abs(dropDiff) < 0.5 ? dropTarget : seatDrop + dropDiff * Math.min(1, dt * 8);
 
   // Пока играет анимация, нужна полная частота: на экономной любая анимация идёт рывками.
+  // Физика волос и одежды: сообщаем движку, на сколько сдвинулось окно, он даст spring bones инерцию.
+  // После остановки ещё SPRING_TAIL_MS держим полную частоту, иначе качание замирает на середине.
+  const px = body.x;
+  const py = body.y + seatDrop;
+  if (lastPx !== null && lastPy !== null && (px !== lastPx || py !== lastPy)) {
+    engine?.nudge(px - lastPx, py - lastPy);
+    lastPhysMove = now;
+  }
+  lastPx = px;
+  lastPy = py;
+
   const moving =
     dragging ||
     !settled ||
     now - lastSeatMove < SEAT_MOVE_HOLD_MS ||
+    now - lastPhysMove < SPRING_TAIL_MS ||
     Math.abs(dropTarget - seatDrop) > 0.5 ||
     (engine?.isAnimating() ?? false);
   engine?.setMaxFps(moving ? graphics.activeFps : graphics.idleFps);
@@ -433,6 +464,7 @@ function startDrag(e: PointerEvent): void {
   if (e.button !== 0 || dragging || !hostEl) return;
   setSeat(null); // посадочный сдвиг окна переходит в само тело: модель под курсором не прыгнет
   dragging = true;
+  engine?.setPickPoint(null); // пока держим, проверять пиксели под курсором незачем
   settled = false;
   grabX = e.clientX * dpr();
   grabY = e.clientY * dpr();
@@ -511,6 +543,9 @@ async function main(): Promise<void> {
     return;
   }
   engine.setActive(true);
+  // Лёгкое покачивание для физики волос и одежды, когда окно стоит на месте. Не видно глазом, но
+  // spring bones оживают. Сильнее или слабее: больше или меньше значение (метры). 0 = выключить.
+  engine.setIdleSway(IDLE_SWAY);
   applyGraphics();
 
   await Promise.allSettled([placeInitially(), win.setIgnoreCursorEvents(true), loadModel()]);

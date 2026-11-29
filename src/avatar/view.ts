@@ -3,7 +3,8 @@
 
 import "./avatar.css";
 import { describeError, log } from "../log";
-import { getSettings, onSettings, type AvatarMode } from "../settings";
+import { invoke } from "@tauri-apps/api/core";
+import { getSettings, onSettings, placeInChat, placeOnDesktop, type AvatarMode } from "../settings";
 import { AvatarEngine, describeFormat, type ModelInfo } from "./engine";
 import { looksLikeFbx, packBundle, TEXTURE_EXT } from "./bundle";
 import { mountAvatarDev, unmountAvatarDev } from "./dev";
@@ -112,13 +113,29 @@ export function renderAvatarView(): void {
   });
 
   // Один движок рисует там, куда сейчас смотрят: во вкладке «Аватар» (целиком) или в квадрате чата (лицо).
+  // Квадрат в чате только если так выбрано в настройках («В чате» или «Везде»).
+  const face = placeInChat(getSettings().avatarPlace) ? faceHost : null;
   if (engine && show3d) {
     if (visible) engine.attach(canvasHost, "full");
-    else if (faceHost) engine.attach(faceHost, "face");
+    else if (face) engine.attach(face, "face");
   }
-  faceHost?.closest(".agent")?.classList.toggle("has-face", show3d);
-  engine?.setActive((visible || faceHost !== null) && show3d);
+  faceHost?.closest(".agent")?.classList.toggle("has-face", show3d && face !== null);
+  engine?.setActive((visible || face !== null) && show3d);
   syncAvatarSidebar();
+  syncPet();
+}
+
+let petOn: boolean | null = null;
+
+/** Пет на рабочем столе по настройке: окно создаётся или закрывается целиком (Rust-команда pet_set). */
+function syncPet(): void {
+  const on = placeOnDesktop(getSettings().avatarPlace);
+  if (on === petOn) return;
+  petOn = on;
+  invoke("pet_set", { on }).catch((err: unknown) => {
+    petOn = null; // попробуем снова при следующей перерисовке
+    log("system", "error", "Не удалось переключить Орфею на рабочем столе.", describeError(err));
+  });
 }
 
 /** Редактор текстур изменил комплект FBX: сохраняем новую версию вместо старой, без дубля в библиотеке. */

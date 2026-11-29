@@ -1,0 +1,15 @@
+/* ---------- Блок Gemini во вкладке «Модель» → «Провайдер» (src/model/gemini-ui.ts) ----------
+   Выпадающий список и .row-field лежат в src/ui/dropdown.css. */
+
+.gemini-block[hidden] {
+  display: none;
+}
+
+/* Состояния строки проверки. */
+.gemini-block .row-desc.is-ok {
+  color: #5ccf8a;
+}
+
+.gemini-block .row-desc.is-error {
+  color: #ff8a8a;
+}

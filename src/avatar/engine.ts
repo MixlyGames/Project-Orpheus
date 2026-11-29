@@ -259,6 +259,10 @@ function disposeObject(root: THREE.Object3D): void {
 
 /** Временные векторы для getHandPoints: без новых объектов на каждый кадр. */
 const HAND_A = new THREE.Vector3();
+/** Сторона квадрата (пиксели буфера) под курсором, который проверяем на модель: небольшой допуск. */
+const PICK_SIZE = 3;
+/** Пиксель считается моделью, если его непрозрачность выше этого (0–255): тени и AA-кромки не в счёт. */
+const PICK_ALPHA = 24;
 const HAND_B = new THREE.Vector3();
 
 export class AvatarEngine implements Avatar {
@@ -269,6 +273,11 @@ export class AvatarEngine implements Avatar {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
   private readonly pivot = new THREE.Group();
+  /** Смещение модели и камеры вместе (пет, см. nudge): даёт spring bones инерцию от движения окна. */
+  private readonly shift = new THREE.Vector3();
+  /** Пет: лёгкое покачивание модели для физики в покое (см. applySway), плюс его амплитуда. */
+  private readonly sway = new THREE.Vector3();
+  private swayAmp = 0;
   private readonly clock = new THREE.Clock();
   private readonly resizeObserver: ResizeObserver;
   private readonly target = new THREE.Vector3(0, 1, 0);
@@ -892,6 +901,58 @@ export class AvatarEngine implements Avatar {
     this.renderer.domElement.remove();
   }
 
+  // ---------- Попадание курсора по самой модели (для пета) ----------
+
+  /** Точка холста (CSS-пиксели), под которой после каждого кадра проверяем, нарисована ли там модель. */
+  private pickPoint: { x: number; y: number } | null = null;
+  private pickHit = false;
+  private readonly pickBuf = new Uint8Array(PICK_SIZE * PICK_SIZE * 4);
+
+  /**
+   * Пет сообщает, где курсор (null — курсор далеко от модели, ничего не читаем). Результат приходит
+   * со следующим кадром: isPickHit().
+   */
+  setPickPoint(point: { x: number; y: number } | null): void {
+    this.pickPoint = point;
+    if (!point) this.pickHit = false;
+  }
+
+  /** Под точкой из setPickPoint нарисована модель (не прозрачный фон). */
+  isPickHit(): boolean {
+    return this.pickHit;
+  }
+
+  /**
+   * Сразу после отрисовки читаем прозрачность крошечного квадрата под курсором: пока кадр не отдан
+   * на экран, буфер ещё цел. Только когда точка задана, то есть курсор уже внутри прямоугольника модели.
+   */
+  private readPick(): void {
+    const p = this.pickPoint;
+    if (!p) return;
+    const gl = this.renderer.getContext();
+    const w = gl.drawingBufferWidth;
+    const h = gl.drawingBufferHeight;
+    const cw = this.host.clientWidth;
+    const ch = this.host.clientHeight;
+    if (cw === 0 || ch === 0) return;
+    const half = (PICK_SIZE - 1) / 2;
+    const x = Math.round((p.x * w) / cw) - half;
+    const y = h - 1 - Math.round((p.y * h) / ch) - half;
+    if (x < 0 || y < 0 || x + PICK_SIZE > w || y + PICK_SIZE > h) {
+      this.pickHit = false;
+      return;
+    }
+    gl.readPixels(x, y, PICK_SIZE, PICK_SIZE, gl.RGBA, gl.UNSIGNED_BYTE, this.pickBuf);
+    let hit = false;
+    for (let i = 3; i < this.pickBuf.length; i += 4) {
+      if (this.pickBuf[i] > PICK_ALPHA) {
+        hit = true;
+        break;
+      }
+    }
+    this.pickHit = hit;
+  }
+
   private readonly tick = (): void => {
     if (!this.active) return;
     this.raf = requestAnimationFrame(this.tick);
@@ -904,6 +965,7 @@ export class AvatarEngine implements Avatar {
     const raw = this.clock.getDelta();
     this.animate(Math.min(raw, 0.1));
     this.renderer.render(this.scene, this.camera);
+    this.readPick();
 
     this.frames += 1;
     this.fpsTime += raw;
@@ -956,6 +1018,7 @@ export class AvatarEngine implements Avatar {
       }
     }
 
+    this.applySway();
     vrm.update(dt);
   }
 
@@ -978,6 +1041,12 @@ export class AvatarEngine implements Avatar {
     const vrm = this.vrm;
     const root = this.modelRoot;
     if (!root) return;
+    // Сдвиг пета (nudge/sway) смещает модель в мире. Рамку считаем без него, иначе он учтётся дважды
+    // (в box и ещё раз в placeCamera) и модель уедет из кадра: обрежется наполовину.
+    this.shift.set(0, 0, 0);
+    this.sway.set(0, 0, 0);
+    this.pivot.position.set(0, 0, 0);
+    this.pivot.updateMatrixWorld(true);
     root.updateMatrixWorld(true);
 
     const box = new THREE.Box3().setFromObject(root);
@@ -1014,12 +1083,68 @@ export class AvatarEngine implements Avatar {
   }
 
   private placeCamera(): void {
+    const sx = this.shift.x + this.sway.x;
+    const sy = this.shift.y + this.sway.y;
+    const sz = this.shift.z + this.sway.z;
     this.camera.position.set(
-      this.target.x,
-      this.target.y + this.baseDistance * 0.04,
-      this.target.z + this.baseDistance * this.zoom,
+      this.target.x + sx,
+      this.target.y + sy + this.baseDistance * 0.04,
+      this.target.z + sz + this.baseDistance * this.zoom,
     );
-    this.camera.lookAt(this.target);
+    this.camera.lookAt(this.target.x + sx, this.target.y + sy, this.target.z + sz);
+  }
+
+  /**
+   * Пет: окно ездит по экрану, а модель внутри сцены стоит на месте, поэтому spring bones (волосы,
+   * одежда) не чувствуют движения. Сдвигаем модель и камеру в сцене на одно и то же расстояние:
+   * картинка не меняется, а для физики модель реально сместилась и получила инерцию.
+   * dxPx/dyPx: сдвиг окна за кадр в пикселях экрана (y вниз).
+   */
+  nudge(dxPx: number, dyPx: number): void {
+    if (!this.vrm || (dxPx === 0 && dyPx === 0)) return;
+    const h = this.host.clientHeight;
+    if (h <= 0) return;
+    // Метров в одном пикселе на расстоянии до модели. Резкие скачки (телепорт, привязка) режем.
+    // INERTIA: доля реального сдвига окна, которую «чувствует» физика. 1 = полная (одежда слетает).
+    const perPx = (2 * this.baseDistance * this.zoom * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) / h;
+    const INERTIA = 0.3;
+    const lim = 40;
+    this.shift.x += THREE.MathUtils.clamp(dxPx, -lim, lim) * perPx * INERTIA;
+    this.shift.y -= THREE.MathUtils.clamp(dyPx, -lim, lim) * perPx * INERTIA;
+    if (this.shift.length() > 200) this.shift.set(0, 0, 0); // защита от разбега float, на практике не бывает
+    this.applyOffset();
+  }
+
+  /** Пет: амплитуда лёгкого покачивания модели в метрах (0 = выключено). См. applySway. */
+  setIdleSway(amp: number): void {
+    this.swayAmp = amp;
+    if (amp <= 0) {
+      this.sway.set(0, 0, 0);
+      this.applyOffset();
+    }
+  }
+
+  /** Модель и камера уезжают на shift + sway вместе: картинка та же, физика видит движение. */
+  private applyOffset(): void {
+    this.pivot.position.copy(this.shift).add(this.sway);
+    this.pivot.updateMatrixWorld(true);
+    this.placeCamera();
+  }
+
+  /**
+   * Пока пет сидит или стоит, окно не движется, и волосы с одеждой висят мёртво. Раскачиваем модель
+   * еле заметно (в кадре не видно, камера едет вместе), но для spring bones это живое движение.
+   */
+  private applySway(): void {
+    const a = this.swayAmp;
+    if (a <= 0 || motionReduced()) return;
+    const t = this.time;
+    this.sway.set(
+      (Math.sin(t * 1.9) + 0.6 * Math.sin(t * 0.8 + 1.3)) * a,
+      Math.sin(t * 2.7 + 0.5) * a * 0.35,
+      0,
+    );
+    this.applyOffset();
   }
 
   private resize(): void {

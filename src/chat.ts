@@ -12,6 +12,7 @@ import { createTraceBlock, type TraceBlock } from "./trace";
 import * as store from "./store";
 import { enableShell, initShell, onView, refreshProfile, showView, type ShellHooks } from "./shell";
 import { initRail } from "./rail";
+import { renderMarkdown } from "./markdown";
 
 // ---------- Элементы ----------
 
@@ -95,7 +96,8 @@ function appendMessage(m: ChatMessage, animate: boolean): MessageView {
 
   const bubble = document.createElement("div");
   bubble.className = "bubble";
-  bubble.textContent = m.content;
+  if (m.role === "assistant") renderMarkdown(bubble, m.content);
+  else bubble.textContent = m.content;
 
   if (m.role === "user") {
     root.append(bubble);
@@ -143,10 +145,24 @@ function appendMessage(m: ChatMessage, animate: boolean): MessageView {
     }
   }
 
+  // Ответы ИИ рисуем как Markdown, но не чаще раза за кадр: при стриме куски приходят очень часто.
+  let pending: string | null = null;
+  let frame = 0;
+
   return {
     root,
     setText(text) {
-      bubble.textContent = text;
+      if (m.role !== "assistant") {
+        bubble.textContent = text;
+        return;
+      }
+      pending = text;
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (pending !== null) renderMarkdown(bubble, pending);
+        pending = null;
+      });
     },
     setTrace(steps, ms) {
       trace?.update(steps, ms);

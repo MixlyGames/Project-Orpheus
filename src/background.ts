@@ -74,6 +74,14 @@ const PALETTES: Record<"dark" | "light", Palette> = {
   light: { a: [0.93, 0.93, 0.95], b: [0.79, 0.79, 0.84], h: [-0.07, -0.07, -0.08] },
 };
 
+/** Цвета «шёлка» для оттенков тем (см. SKIN_SCHEME в settings.ts). */
+const SKIN_PALETTES: Record<string, Palette> = {
+  graphite: { a: [0.075, 0.078, 0.088], b: [0.2, 0.205, 0.225], h: [0.1, 0.1, 0.11] },
+  midnight: { a: [0.02, 0.035, 0.08], b: [0.09, 0.14, 0.3], h: [0.05, 0.08, 0.18] },
+  cream: { a: [0.96, 0.94, 0.89], b: [0.86, 0.81, 0.7], h: [-0.06, -0.06, -0.08] },
+  mist: { a: [0.91, 0.93, 0.96], b: [0.74, 0.79, 0.88], h: [-0.06, -0.06, -0.08] },
+};
+
 // ---------- Пользовательские файлы ----------
 
 const urls: Partial<Record<MediaKind, string>> = {};
@@ -97,6 +105,40 @@ function dropUrl(kind: MediaKind): void {
   const url = urls[kind];
   if (url) URL.revokeObjectURL(url);
   delete urls[kind];
+}
+
+let tiled: { key: string; url: string } | null = null;
+
+/** Рисует картинку плиткой на весь экран и отдаёт blob-URL. size: ширина плитки в % ширины экрана. */
+async function tiledUrl(src: string, size: number): Promise<string | null> {
+  try {
+    const k = Math.min(1, 2560 / window.screen.width);
+    const W = Math.round(window.screen.width * k);
+    const H = Math.round(window.screen.height * k);
+    const key = `p|${src}|${size}|${W}x${H}`;
+    if (tiled?.key === key) return tiled.url;
+    const im = new Image();
+    im.src = src;
+    await im.decode();
+    const nw = im.naturalWidth || 1024;
+    const nh = im.naturalHeight || 768;
+    const tw = Math.max(16, Math.round((W * size) / 100));
+    const th = Math.max(16, Math.round((tw * nh) / nw));
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const ctx = c.getContext("2d");
+    if (!ctx) return null;
+    // Обычное повторение: картинка копируется рядом с собой, пока не заполнит весь фон.
+    for (let y = 0; y < H; y += th) for (let x = 0; x < W; x += tw) ctx.drawImage(im, x, y, tw, th);
+    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
+    if (!blob) return null;
+    if (tiled) URL.revokeObjectURL(tiled.url);
+    tiled = { key, url: URL.createObjectURL(blob) };
+    return tiled.url;
+  } catch {
+    return null;
+  }
 }
 
 /** Сохраняет файл фона и включает его. Возвращает текст ошибки или null, если всё хорошо. */
@@ -244,7 +286,7 @@ export function startBackground(): void {
     const my = ++token;
 
     bg!.style.setProperty("--bg-dim", String(s.bgDim / 100));
-    setPalette(PALETTES[s.theme]);
+    setPalette(SKIN_PALETTES[s.skin] ?? PALETTES[s.theme]);
 
     // Какой режим реально можно показать: если файла нет или он не открылся, остаётся шёлк.
     let effective: BgMode = "silk";
@@ -253,7 +295,11 @@ export function startBackground(): void {
       if (my !== token) return; // за это время настройки поменялись
       if (url) {
         effective = s.bgMode;
-        if (s.bgMode === "image" && img!.getAttribute("src") !== url) img!.src = url;
+        if (s.bgMode === "image") {
+          const shown = s.bgTile > 0 ? ((await tiledUrl(url, s.bgTile)) ?? url) : url;
+          if (my !== token) return;
+          if (img!.getAttribute("src") !== shown) img!.src = shown;
+        }
         if (s.bgMode === "video" && video!.getAttribute("src") !== url) video!.src = url;
       }
     }

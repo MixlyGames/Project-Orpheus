@@ -8,6 +8,7 @@ import {
   onSettings,
   updateSettings,
   type AvatarMode,
+  type AvatarPlace,
   type BgMode,
   type NavPosition,
   type ProviderKind,
@@ -104,6 +105,7 @@ const bgDimRow = byId<HTMLElement>("bg-dim-row");
 const bgDim = byId<HTMLInputElement>("bg-dim");
 const bgDimVal = byId<HTMLOutputElement>("bg-dim-val");
 const avatarBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-avatar-opt]"));
+const placeBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-place-opt]"));
 
 const clearBtn = byId<HTMLButtonElement>("clear-chats");
 const providerBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-provider-opt]"));
@@ -374,7 +376,7 @@ function applyAvatar(mode: AvatarMode): void {
 /** Подсвечивает выбранную кнопку в сегментированном переключателе. */
 function markSeg(
   btns: HTMLButtonElement[],
-  key: "themeOpt" | "bgOpt" | "avatarOpt" | "providerOpt",
+  key: "themeOpt" | "bgOpt" | "avatarOpt" | "placeOpt" | "providerOpt",
   value: string,
 ): void {
   btns.forEach((b) => {
@@ -420,6 +422,7 @@ function applySettings(): void {
   bgDimVal.textContent = `${s.bgDim}%`;
 
   applyAvatar(s.avatarMode);
+  markSeg(placeBtns, "placeOpt", s.avatarPlace);
 
   markSeg(providerBtns, "providerOpt", s.provider);
   ctlProvider.textContent = providerFor(s.provider).name;
@@ -515,6 +518,12 @@ avatarBtns.forEach((b) => {
   );
 });
 
+// ----- Аватар: где показывать (чат, рабочий стол, везде, нигде) -----
+
+placeBtns.forEach((b) => {
+  b.addEventListener("click", () => updateSettings({ avatarPlace: b.dataset.placeOpt as AvatarPlace }));
+});
+
 // ----- Чат: кто отвечает (заглушка или Орфея) -----
 
 providerBtns.forEach((b) => {
@@ -552,6 +561,85 @@ onSettings(applySettings);
 
 // ---------- Запуск ----------
 
+/** Настройки: слева список разделов, справа виден один. Сами настройки живут в старых элементах. */
+function initSettingsNav(): void {
+  const main = document.querySelector<HTMLElement>(".set-main");
+  const btns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-set-nav]"));
+  if (!main || btns.length === 0) return;
+  const select = (id: string): void => {
+    main.dataset.active = id;
+    btns.forEach((b) => {
+      const on = b.dataset.setNav === id;
+      b.classList.toggle("is-on", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+  };
+  btns.forEach((b) => b.addEventListener("click", () => select(b.dataset.setNav ?? "profile")));
+  // Режим разработчика выключили, пока был открыт его раздел: возвращаемся к первому.
+  new MutationObserver(() => {
+    if (main.dataset.active === "dev" && !document.body.classList.contains("dev-mode")) select("profile");
+  }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+}
+
+/** Оформление: акцентный цвет (кружки и свой цвет) и заливка у ползунков. */
+function initAppearance(): void {
+  const swatches = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-accent]"));
+  const custom = document.querySelector<HTMLInputElement>("#accent-custom");
+  const ranges = Array.from(document.querySelectorAll<HTMLInputElement>('.range input[type="range"]'));
+  swatches.forEach((b) => {
+    if (b.dataset.accent) b.style.setProperty("--c", b.dataset.accent);
+    b.addEventListener("click", () => updateSettings({ accent: b.dataset.accent ?? "" }));
+  });
+  custom?.addEventListener("input", () => updateSettings({ accent: custom.value }));
+  // Плитки тем: каждая задаёт схему (тёмная/светлая) и оттенок (Графит, Кремовая…).
+  const tiles = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-scheme]"));
+  tiles.forEach((b) =>
+    b.addEventListener("click", () =>
+      updateSettings({
+        theme: b.dataset.scheme === "light" ? "light" : "dark",
+        skin: (b.dataset.skin ?? "") as ReturnType<typeof getSettings>["skin"],
+      }),
+    ),
+  );
+  const fill = (r: HTMLInputElement): void => {
+    const span = Number(r.max) - Number(r.min);
+    const pct = span > 0 ? ((Number(r.value) - Number(r.min)) / span) * 100 : 0;
+    r.style.setProperty("--fill", `${pct}%`);
+  };
+  const tile = document.querySelector<HTMLInputElement>("#bg-tile");
+  const tileVal = document.querySelector<HTMLElement>("#bg-tile-val");
+  const tileRow = document.querySelector<HTMLElement>("#bg-tile-row");
+  const tileText = (v: number): string => (v > 0 ? `${v}%` : "Выкл");
+  // Мельче 25% плитка превращается в «муравьёв»: от «Выкл» ползунок сразу прыгает на 25%.
+  const TILE_MIN = 25;
+  const tileValue = (t: HTMLInputElement): number => {
+    const n = Number(t.value);
+    return n > 0 && n < TILE_MIN ? TILE_MIN : n;
+  };
+  // Пока тянем ползунок, меняем только подпись; рисуем плитку один раз, когда отпустили.
+  tile?.addEventListener("input", () => {
+    const v = tileValue(tile);
+    tile.value = String(v);
+    if (tileVal) tileVal.textContent = tileText(v);
+  });
+  tile?.addEventListener("change", () => updateSettings({ bgTile: tileValue(tile) }));
+  const sync = (): void => {
+    const s = getSettings();
+    const acc = s.accent;
+    swatches.forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.accent ?? "") === acc)));
+    const preset = swatches.some((b) => (b.dataset.accent ?? "") === acc);
+    custom?.parentElement?.classList.toggle("is-set", acc !== "" && !preset);
+    if (custom && acc) custom.value = acc;
+    if (tile) tile.value = String(s.bgTile);
+    if (tileVal) tileVal.textContent = tileText(s.bgTile);
+    if (tileRow) tileRow.hidden = s.bgMode !== "image";
+    ranges.forEach(fill);
+  };
+  ranges.forEach((r) => r.addEventListener("input", () => fill(r)));
+  onSettings(sync);
+  sync();
+}
+
 /** Запускает необязательный раздел так, чтобы его сбой не ронял остальной интерфейс. */
 function safeInit(name: string, init: () => void): void {
   try {
@@ -567,6 +655,8 @@ export function initShell(h: ShellHooks): void {
   applySettings();
   refreshProfile();
   safeInit("Дебаггер", initDebug);
+  safeInit("Разделы настроек", initSettingsNav);
+  safeInit("Оформление", initAppearance);
   safeInit("Аватар", initAvatarView);
   safeInit("Достижения", initAchievementsView);
   safeInit("Модель", initModelView);

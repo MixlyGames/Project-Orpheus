@@ -337,6 +337,18 @@
                     <button type="button" data-avatar-opt="2d" aria-pressed="false">2D · Спрайты</button>
                   </div>
                 </div>
+                <div class="row">
+                  <div class="row-text">
+                    <p class="row-title">Где показывать Орфею</p>
+                    <p class="row-desc">Квадрат с лицом в чате, пет на рабочем столе, и там и там, или нигде. Выключенный пет не ест память: его окно закрывается целиком.</p>
+                  </div>
+                  <div class="seg" role="group" aria-label="Где показывать Орфею">
+                    <button type="button" data-place-opt="chat" aria-pressed="false">В чате</button>
+                    <button type="button" data-place-opt="desktop" aria-pressed="false">Рабочий стол</button>
+                    <button type="button" data-place-opt="both" aria-pressed="true">Везде</button>
+                    <button type="button" data-place-opt="off" aria-pressed="false">Нигде</button>
+                  </div>
+                </div>
               </section>
 
               <div class="panel avatar-stage" id="avatar-stage">
@@ -521,24 +533,45 @@
                     <div class="row">
                       <div class="row-text">
                         <p class="row-title">Кто отвечает</p>
-                        <p class="row-desc">Заглушка работает без сервера. Для Орфеи сначала запусти orphea_server.py в PyCharm.</p>
+                        <p class="row-desc">Кто отвечает в чате. Для Орфеи сначала запусти orphea_server.py в PyCharm.</p>
                       </div>
-                      <div class="seg" role="group" aria-label="Кто отвечает">
-                        <button type="button" data-provider-opt="fake" aria-pressed="true">Заглушка</button>
-                        <button type="button" data-provider-opt="orphea" aria-pressed="false">Орфея</button>
+                      <div class="row-field">
+                        <div data-provider-dd></div>
                       </div>
+                    </div>
+                    <div class="gemini-block" id="gemini-block" hidden>
+                      <div class="row">
+                        <div class="row-text">
+                          <p class="row-title">API-ключ Gemini</p>
+                          <p class="row-desc">Бесплатный ключ выдаёт Google AI Studio (aistudio.google.com/apikey). Хранится на этом компьютере в открытом виде.</p>
+                        </div>
+                        <div class="row-field">
+                          <input class="input" id="gemini-key" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…" aria-label="API-ключ Gemini" />
+                          <button class="btn" id="gemini-key-toggle" type="button" aria-pressed="false">Показать</button>
+                        </div>
+                      </div>
+                      <div class="row">
+                        <div class="row-text">
+                          <p class="row-title">Модель</p>
+                          <p class="row-desc">Список моделей подгружается по твоему ключу. Пока он не загрузился, виден только выбранный вариант.</p>
+                        </div>
+                        <div class="row-field">
+                          <div id="gemini-model-dd"></div>
+                        </div>
+                      </div>
+                      <div class="row">
+                        <div class="row-text">
+                          <p class="row-title">Проверка</p>
+                          <p class="row-desc" id="gemini-status" role="status">Проверит ключ, достанет список моделей и сделает один тестовый запрос.</p>
+                        </div>
+                        <button class="btn" id="gemini-check" type="button">Проверить работоспособность</button>
+                      </div>
+                      <p class="model-note">На бесплатном тарифе Google может использовать сообщения из чата для улучшения своих продуктов.</p>
                     </div>
                     <div class="row">
                       <div class="row-text">
                         <p class="row-title">Адрес сервера Орфеи</p>
                         <p class="row-desc">Сейчас ws://127.0.0.1:8765/chat, только localhost.</p>
-                      </div>
-                      <span class="status">Скоро</span>
-                    </div>
-                    <div class="row">
-                      <div class="row-text">
-                        <p class="row-title">API-провайдеры</p>
-                        <p class="row-desc">Облачные модели по ключу.</p>
                       </div>
                       <span class="status">Скоро</span>
                     </div>
@@ -762,7 +795,39 @@
                 <p class="subtitle">Всё хранится только на этом компьютере.</p>
               </header>
 
-              <section class="panel">
+              <div class="set-layout">
+              <nav class="set-nav" aria-label="Разделы настроек">
+                <button type="button" class="set-nav-btn is-on" data-set-nav="profile" aria-pressed="true">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5" /><path d="M3.2 13c.6-2.4 2.4-3.6 4.8-3.6s4.2 1.2 4.8 3.6" /></svg>
+                  <span>Профиль</span>
+                </button>
+                <button type="button" class="set-nav-btn" data-set-nav="chat" aria-pressed="false">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h7A1.5 1.5 0 0 1 13 4.5v5a1.5 1.5 0 0 1-1.5 1.5H8l-3 2.5V11h-.5A1.5 1.5 0 0 1 3 9.5v-5z" /></svg>
+                  <span>Чат</span>
+                </button>
+                <button type="button" class="set-nav-btn" data-set-nav="ui" aria-pressed="false">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="2" /><path d="M2.5 6.5h11M5.5 3v10" /></svg>
+                  <span>Интерфейс</span>
+                </button>
+                <button type="button" class="set-nav-btn" data-set-nav="look" aria-pressed="false">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.6" /><path d="M8 2v1.4M8 12.6V14M2 8h1.4M12.6 8H14M3.8 3.8l1 1M11.2 11.2l1 1M12.2 3.8l-1 1M4.8 11.2l-1 1" /></svg>
+                  <span>Оформление</span>
+                </button>
+                <button type="button" class="set-nav-btn" data-set-nav="data" aria-pressed="false">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="8" cy="4.5" rx="4.5" ry="2" /><path d="M3.5 4.5v7c0 1.1 2 2 4.5 2s4.5-.9 4.5-2v-7M3.5 8c0 1.1 2 2 4.5 2s4.5-.9 4.5-2" /></svg>
+                  <span>Данные</span>
+                </button>
+                <button type="button" class="set-nav-btn" data-set-nav="dev" data-dev-only aria-pressed="false">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5L2.5 8l3 3M10.5 5l3 3-3 3M9 3.5l-2 9" /></svg>
+                  <span>Dev</span>
+                </button>
+                <button type="button" class="set-nav-btn" data-set-nav="about" aria-pressed="false">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><path d="M8 7.2V11M8 5h.01" /></svg>
+                  <span>О приложении</span>
+                </button>
+              </nav>
+              <div class="set-main" data-active="profile">
+              <section class="panel" data-set-sec="profile">
                 <h3 class="panel-title">Профиль</h3>
                 <div class="profile-row">
                   <span class="set-ava" id="set-ava" aria-hidden="true">?</span>
@@ -774,21 +839,20 @@
                 </div>
               </section>
 
-              <section class="panel">
+              <section class="panel" data-set-sec="chat">
                 <h3 class="panel-title">Чат</h3>
                 <div class="row">
                   <div class="row-text">
                     <p class="row-title">Кто отвечает</p>
-                    <p class="row-desc">Заглушка работает без сервера. Для Орфеи сначала запусти orphea_server.py в PyCharm.</p>
+                    <p class="row-desc">Кто отвечает в чате. Ключ и модель для облачных провайдеров настраиваются в разделе «Модель» → «Провайдер».</p>
                   </div>
-                  <div class="seg" role="group" aria-label="Кто отвечает">
-                    <button type="button" data-provider-opt="fake" aria-pressed="true">Заглушка</button>
-                    <button type="button" data-provider-opt="orphea" aria-pressed="false">Орфея</button>
+                  <div class="row-field">
+                    <div data-provider-dd></div>
                   </div>
                 </div>
               </section>
 
-              <section class="panel">
+              <section class="panel" data-set-sec="ui">
                 <h3 class="panel-title">Интерфейс</h3>
                 <div class="row">
                   <div class="row-text">
@@ -816,16 +880,56 @@
                 </div>
               </section>
 
-              <section class="panel">
+              <section class="panel" data-set-sec="look">
                 <h3 class="panel-title">Оформление</h3>
-                <div class="row">
+                <div class="opt-block">
                   <div class="row-text">
                     <p class="row-title">Тема</p>
-                    <p class="row-desc">Тёмная или светлая.</p>
+                    <p class="row-desc">Как выглядит приложение.</p>
                   </div>
-                  <div class="seg" role="group" aria-label="Тема">
-                    <button type="button" data-theme-opt="dark" aria-pressed="true">Тёмная</button>
-                    <button type="button" data-theme-opt="light" aria-pressed="false">Светлая</button>
+                  <div class="tiles" role="group" aria-label="Тема">
+                    <button type="button" class="tile" data-skin="" data-scheme="dark" aria-pressed="true">
+                      <span class="tile-prev tile-dark"><i></i></span>
+                      <span class="tile-name">Тёмная</span>
+                    </button>
+                    <button type="button" class="tile" data-skin="graphite" data-scheme="dark" aria-pressed="false">
+                      <span class="tile-prev tile-graphite"><i></i></span>
+                      <span class="tile-name">Графит</span>
+                    </button>
+                    <button type="button" class="tile" data-skin="midnight" data-scheme="dark" aria-pressed="false">
+                      <span class="tile-prev tile-midnight"><i></i></span>
+                      <span class="tile-name">Полночь</span>
+                    </button>
+                    <button type="button" class="tile" data-skin="" data-scheme="light" aria-pressed="false">
+                      <span class="tile-prev tile-light"><i></i></span>
+                      <span class="tile-name">Светлая</span>
+                    </button>
+                    <button type="button" class="tile" data-skin="cream" data-scheme="light" aria-pressed="false">
+                      <span class="tile-prev tile-cream"><i></i></span>
+                      <span class="tile-name">Кремовая</span>
+                    </button>
+                    <button type="button" class="tile" data-skin="mist" data-scheme="light" aria-pressed="false">
+                      <span class="tile-prev tile-mist"><i></i></span>
+                      <span class="tile-name">Дымка</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="opt-block">
+                  <div class="row-text">
+                    <p class="row-title">Акцентный цвет</p>
+                    <p class="row-desc">Переключатели, ползунки и выбранные плитки.</p>
+                  </div>
+                  <div class="swatches" role="group" aria-label="Акцентный цвет">
+                    <button type="button" class="swatch swatch-default" data-accent="" aria-pressed="true" aria-label="Стандартный" title="Стандартный"></button>
+                    <button type="button" class="swatch" data-accent="#e0b43c" style="--c: #e0b43c" aria-pressed="false" aria-label="Золотой" title="Золотой"></button>
+                    <button type="button" class="swatch" data-accent="#7c5cff" style="--c: #7c5cff" aria-pressed="false" aria-label="Фиолетовый" title="Фиолетовый"></button>
+                    <button type="button" class="swatch" data-accent="#3b9cff" style="--c: #3b9cff" aria-pressed="false" aria-label="Синий" title="Синий"></button>
+                    <button type="button" class="swatch" data-accent="#2fc4a0" style="--c: #2fc4a0" aria-pressed="false" aria-label="Бирюзовый" title="Бирюзовый"></button>
+                    <button type="button" class="swatch" data-accent="#ff6b8b" style="--c: #ff6b8b" aria-pressed="false" aria-label="Розовый" title="Розовый"></button>
+                    <label class="swatch-custom">
+                      <input type="color" id="accent-custom" value="#7c5cff" aria-label="Свой цвет" />
+                      <span>Свой цвет</span>
+                    </label>
                   </div>
                 </div>
                 <div class="row">
@@ -875,9 +979,19 @@
                     <output id="bg-dim-val">30%</output>
                   </label>
                 </div>
+                <div class="row" id="bg-tile-row" hidden>
+                  <div class="row-text">
+                    <p class="row-title">Размер рисунка</p>
+                    <p class="row-desc">Мельче и с повтором по всему окну. «Выкл» растягивает картинку на весь экран.</p>
+                  </div>
+                  <label class="range">
+                    <input id="bg-tile" type="range" min="0" max="100" step="5" value="0" aria-label="Размер рисунка" />
+                    <output id="bg-tile-val">Выкл</output>
+                  </label>
+                </div>
               </section>
 
-              <section class="panel">
+              <section class="panel" data-set-sec="data">
                 <h3 class="panel-title">Данные</h3>
                 <div class="row">
                   <div class="row-text">
@@ -888,7 +1002,7 @@
                 </div>
               </section>
 
-              <section class="panel dev-panel" data-dev-only>
+              <section class="panel dev-panel" data-dev-only data-set-sec="dev">
                 <h3 class="panel-title">Воспоминания Орфеи<span class="dev-tag">DEV BUILD</span></h3>
                 <p class="dev-empty">Одна строка — одна фраза. Они печатаются на фоне экрана по буквам, в случайных местах и под небольшим углом. «...» даёт долгую паузу.</p>
                 <textarea class="mem-editor" id="mem-editor" rows="9" spellcheck="false" aria-label="Фразы воспоминаний" placeholder="Он говорил, что я будто цветок..."></textarea>
@@ -907,12 +1021,14 @@
                 </div>
               </section>
 
-              <section class="panel">
+              <section class="panel" data-set-sec="about">
                 <h3 class="panel-title">О приложении</h3>
 
                 <p class="about-text">Project Orpheus: личная собеседница и помощник. Сейчас вместо настоящей модели работает заглушка, интерфейс уже готов к подключению LLM.</p>
                 <p class="about-text hotkeys">Ctrl + 1…5 переключают разделы.</p>
               </section>
+              </div>
+              </div>
             </div>
           </div>
         </section>

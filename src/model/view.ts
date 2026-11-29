@@ -17,6 +17,8 @@ import {
   isCoreSuppressionActive,
   onCoreSuppressionChange,
 } from "../core/suppression";
+import { initGeminiSettings } from "./gemini-ui";
+import { initProviderSelects } from "./provider-ui";
 
 type TabId = "provider" | "relations" | "memory" | "tools" | "power";
 
@@ -105,5 +107,7 @@ export function initModelView(): void {
     });
   });
 
+  initProviderSelects();
+  initGeminiSettings(root);
   select("provider");
 }
