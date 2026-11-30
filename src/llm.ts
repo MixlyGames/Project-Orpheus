@@ -4,6 +4,7 @@
 import type { ProviderKind } from "./settings";
 import { log } from "./log";
 import { geminiProvider } from "./providers/gemini";
+import { missingImagesNote, textAttachmentsBlock, type Attachment } from "./attachments";
 
 export type Role = "user" | "assistant";
 
@@ -26,6 +27,8 @@ export interface SearchStep {
 export interface ChatMessage {
   role: Role;
   content: string;
+  /** Приложенные файлы (картинки, текст). Содержимое есть только в текущем запуске. */
+  attachments?: Attachment[];
   /** Шаги поиска, которые Орфея сделала перед ответом. */
   trace?: SearchStep[];
   /** Сколько миллисекунд в сумме заняли поиски. */
@@ -187,8 +190,14 @@ export const orpheaProvider: LLMProvider = {
     ws.onopen = () => {
       opened = true;
       log("orphea", "debug", "Соединение открыто, отправляю историю чата.", `Реплик: ${messages.length}`);
-      // На сервер уходит только роль и текст, без шагов поиска.
-      const plain = messages.map(({ role, content }) => ({ role, content }));
+      // На сервер уходит только роль и текст, без шагов поиска. Сервер Орфеи пока понимает только
+      // текст: текстовые файлы идут внутри сообщения, а про картинки — пометка, что их не видно.
+      const plain = messages.map(({ role, content, attachments }) => ({
+        role,
+        content: [content, textAttachmentsBlock(attachments), missingImagesNote(attachments, "unsupported")]
+          .filter((s) => s.trim() !== "")
+          .join("\n\n"),
+      }));
       ws.send(JSON.stringify({ type: "chat", id: reqId, messages: plain }));
     };
     ws.onmessage = (event) => {

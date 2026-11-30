@@ -511,7 +511,7 @@
   display: flex;
   align-items: flex-end;
   gap: 10px;
-  padding: 10px 10px 10px 20px;
+  padding: 10px 10px 10px 10px;
   border-radius: 26px;
   border: 1px solid rgba(var(--fg-rgb), 0.14);
   background: var(--glass);
@@ -545,6 +545,170 @@
 
 .composer textarea::placeholder {
   color: rgba(141, 141, 150, 0.7);
+}
+
+/* ---------- Вложения: скрепка, полоска превью, вложения в сообщении ---------- */
+
+.attach-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  color: var(--text);
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  opacity: 0.6;
+  cursor: pointer;
+  transition: opacity 0.2s, background 0.2s;
+}
+
+.attach-btn svg {
+  width: 19px;
+  height: 19px;
+}
+
+.attach-btn:hover,
+.attach-btn:focus-visible {
+  opacity: 1;
+  background: rgba(var(--fg-rgb), 0.08);
+}
+
+.attach-btn:disabled {
+  opacity: 0.25;
+  cursor: default;
+  background: transparent;
+}
+
+.composer.is-dragover {
+  border-color: rgba(var(--fg-rgb), 0.45);
+  box-shadow:
+    0 20px 50px rgba(var(--shadow-rgb), 0.35),
+    0 0 0 4px rgba(var(--fg-rgb), 0.1);
+}
+
+.attach-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 8px 8px;
+}
+
+.attach-chip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 220px;
+  height: 56px;
+  padding: 0 28px 0 6px;
+  border-radius: 14px;
+  border: 1px solid rgba(var(--fg-rgb), 0.14);
+  background: var(--glass);
+  backdrop-filter: blur(24px) saturate(120%);
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+.attach-chip.is-busy {
+  opacity: 0.55;
+}
+
+.attach-chip img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 9px;
+  flex: none;
+}
+
+.attach-chip .attach-ico {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 9px;
+  background: rgba(var(--fg-rgb), 0.08);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.attach-chip .attach-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.attach-chip .attach-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attach-chip .attach-size {
+  opacity: 0.55;
+  font-size: 0.72rem;
+}
+
+.attach-chip .attach-del {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(var(--fg-rgb), 0.12);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.attach-chip .attach-del:hover {
+  opacity: 1;
+}
+
+.attach-error {
+  width: 100%;
+  font-size: 0.78rem;
+  color: #f0a07a;
+}
+
+/* Вложения внутри сообщения пользователя */
+.msg-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.msg-attachments img {
+  max-width: 220px;
+  max-height: 220px;
+  border-radius: 12px;
+  display: block;
+  cursor: zoom-in;
+}
+
+.msg-attachments .attach-chip {
+  height: 44px;
+  padding-right: 10px;
+}
+
+.msg-attachments .attach-chip .attach-ico {
+  width: 32px;
+  height: 32px;
 }
 
 .send {

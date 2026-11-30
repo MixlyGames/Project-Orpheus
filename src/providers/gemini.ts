@@ -7,6 +7,7 @@
 
 import { GEMINI_BASE, loadGeminiConfig } from "../llm-config";
 import { ProviderError, type ChatMessage, type LLMProvider } from "../llm";
+import { missingImagesNote, textAttachmentsBlock } from "../attachments";
 import { log } from "../log";
 import { enabledTools, runTool } from "../tools/registry";
 import type { ToolDef } from "../tools/types";
@@ -136,19 +137,34 @@ export async function pingGemini(apiKey: string, model: string, signal?: AbortSi
 
 // ---------- История и разбор потока ----------
 
+/**
+ * Части одной реплики: текст (вместе с текстовыми файлами) и картинки. Картинки уходят как настоящие
+ * изображения (inlineData), а если их содержимого уже нет (чат из прошлого запуска) — пометкой в тексте.
+ */
+function toParts(m: ChatMessage): GeminiPart[] {
+  const text = [m.content.trim(), textAttachmentsBlock(m.attachments), missingImagesNote(m.attachments, "gone")]
+    .filter((s) => s !== "")
+    .join("\n\n");
+  const parts: GeminiPart[] = [];
+  for (const a of m.attachments ?? []) {
+    if (a.kind === "image" && a.data) parts.push({ inlineData: { mimeType: a.mime, data: a.data } });
+  }
+  if (text !== "") parts.push({ text });
+  return parts;
+}
+
 /** Gemini ждёт чередующиеся реплики, начиная с пользователя: склеиваем подряд идущие и пустые пропускаем. */
 function toGeminiContents(messages: ChatMessage[]): GeminiContent[] {
   const out: GeminiContent[] = [];
   for (const m of messages) {
-    const text = m.content.trim();
-    if (text === "") continue;
+    const parts = toParts(m);
+    if (parts.length === 0) continue;
     const role = m.role === "assistant" ? "model" : "user";
     const last = out[out.length - 1];
     if (last && last.role === role) {
-      const prev = last.parts[0] as { text: string };
-      prev.text += `\n\n${text}`;
+      last.parts.push(...parts);
     } else if (last || role === "user") {
-      out.push({ role, parts: [{ text }] });
+      out.push({ role, parts });
     }
   }
   return out;

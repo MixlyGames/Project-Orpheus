@@ -239,7 +239,15 @@
               </div>
 
               <div class="composer-wrap" id="composer-wrap">
+                <!-- Прикреплённые к следующему сообщению файлы (src/chat.ts, src/attachments.ts). -->
+                <div class="attach-tray" id="attach-tray" hidden></div>
                 <div class="composer">
+                  <button class="attach-btn" id="attach-btn" type="button" aria-label="Прикрепить файл" title="Прикрепить картинку или текстовый файл">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M13.5 7.5 8.3 12.7a3.3 3.3 0 0 1-4.7-4.7l5.6-5.6a2.2 2.2 0 0 1 3.1 3.1l-5.6 5.6a1.1 1.1 0 0 1-1.6-1.6L10.2 4.4" />
+                    </svg>
+                  </button>
+                  <input type="file" id="attach-input" multiple hidden />
                   <textarea id="composer-input" rows="1" maxlength="8000" spellcheck="false" placeholder="Напиши Орфее…"></textarea>
                   <button class="send" id="send" type="button" aria-label="Отправить" disabled>
                     <svg class="ico-send" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">

@@ -13,6 +13,7 @@ import * as store from "./store";
 import { enableShell, initShell, onView, refreshProfile, showView, type ShellHooks } from "./shell";
 import { initRail } from "./rail";
 import { renderMarkdown } from "./markdown";
+import { attachmentsView, initAttachments } from "./attach-ui";
 
 // ---------- Элементы ----------
 
@@ -32,6 +33,9 @@ const scroller = byId<HTMLElement>("scroller");
 const thread = byId<HTMLElement>("thread");
 const input = byId<HTMLTextAreaElement>("composer-input");
 const sendBtn = byId<HTMLButtonElement>("send");
+
+// Скрепка: кнопка, полоска превью, вставка из буфера и перетаскивание (src/attach-ui.ts).
+const attach = initAttachments({ chatEl, input, onChange: () => updateUi() });
 
 // ---------- Состояние ----------
 
@@ -100,7 +104,9 @@ function appendMessage(m: ChatMessage, animate: boolean): MessageView {
   else bubble.textContent = m.content;
 
   if (m.role === "user") {
-    root.append(bubble);
+    const files = attachmentsView(m.attachments);
+    if (files) root.append(files);
+    if (m.content || !files) root.append(bubble); // только файлы без текста: пустой пузырь не нужен
   } else {
     const ava = document.createElement("span");
     ava.className = "spark";
@@ -222,7 +228,7 @@ function updateUi(): void {
   const streaming = controller !== null;
   sendBtn.classList.toggle("is-stop", streaming);
   sendBtn.setAttribute("aria-label", streaming ? "Остановить" : "Отправить");
-  sendBtn.disabled = !streaming && input.value.trim() === "";
+  sendBtn.disabled = !streaming && ((input.value.trim() === "" && !attach.hasAny()) || attach.isBusy());
 }
 
 function stop(): void {
@@ -231,17 +237,21 @@ function stop(): void {
 
 async function send(raw: string): Promise<void> {
   const text = raw.trim();
-  if (!text || controller) return;
+  const files = attach.getReady();
+  // Можно отправить только файлы без текста, но не пока они ещё читаются или сжимаются.
+  if ((!text && files.length === 0) || controller || attach.isBusy()) return;
 
   // Новый чат создаём только с первым сообщением, пустых чатов не копится.
-  const chat = store.getActive() ?? store.createChat(makeTitle(text));
+  const chat = store.getActive() ?? store.createChat(makeTitle(text || files[0].name));
 
   const userMsg: ChatMessage = { role: "user", content: text };
+  if (files.length > 0) userMsg.attachments = files;
   const reply: ChatMessage = { role: "assistant", content: "" };
   chat.messages.push(userMsg, reply);
 
   input.value = "";
   autosize();
+  attach.clear(); // файлы уже лежат в сообщении, полоску над полем очищаем
 
   chatEl.classList.remove("is-empty");
   appendMessage(userMsg, true);

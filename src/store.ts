@@ -1,6 +1,7 @@
 // Хранилище чатов (локально, в localStorage) с простой подпиской на изменения.
 
 import type { ChatMessage } from "./llm";
+import { stripAttachment, type Attachment } from "./attachments";
 
 export type Chat = {
   id: string;
@@ -55,7 +56,11 @@ function emit(e: StoreEvent): void {
 
 function save(): void {
   try {
-    localStorage.setItem(CHATS_KEY, JSON.stringify(chats));
+    // От вложений сохраняем только имя и тип: картинки в base64 быстро переполнили бы localStorage.
+    const json = JSON.stringify(chats, (key, value: unknown) =>
+      key === "attachments" && Array.isArray(value) ? (value as Attachment[]).map(stripAttachment) : value,
+    );
+    localStorage.setItem(CHATS_KEY, json);
   } catch (err) {
     console.warn("Orpheus: не удалось сохранить чаты", err);
   }
