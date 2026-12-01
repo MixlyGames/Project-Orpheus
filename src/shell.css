@@ -56,6 +56,11 @@ body[data-nav="left"] .views {
   left: 104px;
 }
 
+/* Панель вкладок сверху в два ряда: контент начинается ниже неё (см. `.dock` ниже). */
+body[data-nav="top"] .views {
+  top: 74px;
+}
+
 .view {
   position: absolute;
   inset: 0;
@@ -126,13 +131,33 @@ body[data-nav="left"] .dock {
   transform: translateY(-50%);
 }
 
+/* Два ряда, как у первоисточника: сверху узкая строка с кнопками окна, под ней панель вкладок.
+   Высоты связаны: строка окна 30px, панель 38px (30 + 2*3 + 2 рамки), `.views` ниже начинается с 74px. */
 body[data-nav="top"] .dock {
-  top: 1px;
+  top: 30px;
   left: 50%;
-  padding: 4px;
+  padding: 3px;
   border-radius: 999px;
   flex-direction: row;
   transform: translateX(-50%);
+}
+
+body[data-nav="top"] .titlebar {
+  height: 30px;
+}
+
+body[data-nav="top"] .win-controls {
+  padding: 2px;
+}
+
+body[data-nav="top"] .win-btn {
+  width: 30px;
+  height: 22px;
+}
+
+body[data-nav="top"] .win-btn svg {
+  width: 14px;
+  height: 14px;
 }
 
 .dock-btn {
@@ -181,11 +206,17 @@ body[data-nav="left"] .dock-btn {
   border-radius: 20px;
 }
 
+/* Тоньше: высота кнопки и иконка по размеру текста, лишнего места вокруг нет. */
 body[data-nav="top"] .dock-btn {
-  gap: 8px;
-  height: 34px;
-  padding: 0 16px;
+  gap: 7px;
+  height: 30px;
+  padding: 0 14px;
   border-radius: 999px;
+}
+
+body[data-nav="top"] .dock-btn svg {
+  width: 17px;
+  height: 17px;
 }
 
 body[data-nav="top"] .dock-label {

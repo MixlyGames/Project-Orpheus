@@ -8,8 +8,10 @@ import { closeChat, initChat, openChat } from "./chat";
 import { installGlobalErrorLogging, log } from "./log";
 import "./memories/overlay"; // путь поправь под свой
 import { installContextMenu } from "./contextmenu";
+import { initUiScale } from "./ui-scale";
 
 installGlobalErrorLogging();
+initUiScale();
 installContextMenu();
 log("system", "info", "Приложение запущено.");
 startBackground();

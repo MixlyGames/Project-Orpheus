@@ -16,6 +16,7 @@ import {
 } from "./settings";
 import { clearBackgroundFile, setBackgroundFile } from "./background";
 import { MEDIA_LIMITS, type MediaKind } from "./media";
+import { mountDropdown, type DropdownOption } from "./ui/dropdown";
 import { initDebug, refreshDebug } from "./debug";
 import { describeError, log } from "./log";
 import {
@@ -91,7 +92,22 @@ const editProfileBtn = byId<HTMLButtonElement>("edit-profile");
 const segBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-nav-pos]"));
 const optLabels = byId<HTMLButtonElement>("opt-labels");
 const themeBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-theme-opt]"));
-const bgBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-bg-opt]"));
+
+const BG_OPTIONS: DropdownOption[] = [
+  { id: "silk", label: "Шёлк", sub: "Переливающийся фон, двигается" },
+  { id: "matte", label: "Матовый", sub: "Спокойный градиент со звёздочками" },
+  { id: "image", label: "Картинка", sub: "Свой файл" },
+  { id: "video", label: "Видео", sub: "Свой файл" },
+];
+const bgDd = mountDropdown(byId<HTMLElement>("bg-dd"), {
+  ariaLabel: "Фон",
+  options: BG_OPTIONS,
+  value: getSettings().bgMode,
+  onChange: (id) => {
+    showFileError(null);
+    updateSettings({ bgMode: id as BgMode });
+  },
+});
 const optAnim = byId<HTMLButtonElement>("opt-anim");
 const optBgAnim = byId<HTMLButtonElement>("opt-bg-anim");
 const bgFileRow = byId<HTMLElement>("bg-file-row");
@@ -400,12 +416,12 @@ function applySettings(): void {
 
   // Оформление.
   markSeg(themeBtns, "themeOpt", s.theme);
-  markSeg(bgBtns, "bgOpt", s.bgMode);
+  bgDd.setValue(s.bgMode);
   optAnim.setAttribute("aria-checked", String(s.animations));
   optBgAnim.setAttribute("aria-checked", String(s.bgAnimated));
 
   // Блок с файлом и затемнением нужен только для картинки и видео.
-  const custom = s.bgMode !== "silk";
+  const custom = s.bgMode === "image" || s.bgMode === "video";
   bgFileRow.hidden = !custom;
   bgDimRow.hidden = !custom;
   if (custom) {
@@ -466,12 +482,7 @@ optBgAnim.addEventListener("click", () => {
   updateSettings({ bgAnimated: !getSettings().bgAnimated });
 });
 
-bgBtns.forEach((b) => {
-  b.addEventListener("click", () => {
-    showFileError(null);
-    updateSettings({ bgMode: b.dataset.bgOpt as BgMode });
-  });
-});
+// Выбор фона: выпадающий список bgDd (объявлен выше, вместе с остальными элементами).
 
 /** Какой файл сейчас редактируется: зависит от выбранного режима фона. */
 function fileKind(): MediaKind {

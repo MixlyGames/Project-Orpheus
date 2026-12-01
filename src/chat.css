@@ -115,6 +115,11 @@
   padding: 0 132px 0 6px;
 }
 
+/* Панель вкладок теперь над областью страниц (shell.css), а не рядом с шапкой: отдаём чату высоту обратно. */
+body[data-nav="top"] .chat-head {
+  height: 18px;
+}
+
 .chat-title {
   min-width: 0;
   margin-right: auto;
@@ -200,7 +205,7 @@
   top: 0;
   left: 0;
   right: 0;
-  bottom: calc(50% + 44px);
+  bottom: calc(50% + 34px); /* приветствие ближе к полю ввода, как в первоисточнике */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -217,6 +222,7 @@
 }
 
 .chat.is-empty .empty {
+  zoom: var(--ui-scale, 1);
   opacity: 1;
   visibility: visible;
   transform: none;
@@ -227,7 +233,8 @@
 }
 
 .empty .title {
-  font-size: clamp(1.9rem, 4.6vw, 2.7rem);
+  /* Крупнее, чем раньше, как у первоисточника. В rem, а не в vw: размер потом умножает zoom у .empty. */
+  font-size: 3.2rem;
 }
 
 .empty .subtitle {
@@ -306,7 +313,7 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
-  max-width: 600px;
+  max-width: 760px; /* как поле ввода: четыре подсказки встают в одну строку, как у первоисточника */
   margin: 0 auto;
   padding: 0 16px;
   opacity: 0;
@@ -319,6 +326,7 @@
 }
 
 .chat.is-empty .chips {
+  zoom: var(--ui-scale, 1);
   opacity: 1;
   visibility: visible;
   transform: none;
@@ -500,11 +508,14 @@
   width: min(760px, 100%);
   margin: 0 auto;
   padding-top: 8px;
-  transition: bottom 0.75s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition:
+    bottom 0.75s cubic-bezier(0.2, 0.7, 0.2, 1),
+    zoom 0.75s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 .chat.is-empty .composer-wrap {
   bottom: calc(50% - 78px);
+  zoom: var(--ui-scale, 1); /* крупнее только на стартовом экране; в разговоре поле обычного размера */
 }
 
 .composer {
@@ -709,6 +720,35 @@
 .msg-attachments .attach-chip .attach-ico {
   width: 32px;
   height: 32px;
+}
+
+/* Сообщение с вложениями: вложения над пузырём, всё прижато вправо */
+.msg-user.has-attachments {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.msg-user.has-attachments .msg-attachments {
+  margin-bottom: 0;
+}
+
+/* Картинка из сообщения на весь экран */
+.attach-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.8);
+  cursor: zoom-out;
+}
+
+.attach-lightbox img {
+  max-width: 92vw;
+  max-height: 92vh;
+  border-radius: 12px;
+  object-fit: contain;
 }
 
 .send {

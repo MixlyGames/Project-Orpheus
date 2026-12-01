@@ -334,6 +334,43 @@ body[data-bg="video"] .bg-dim {
   display: block;
 }
 
+/* ---------- Матовый фон: спокойный градиент без движения ---------- */
+/* Цвета --matte-top и --matte-bottom пишет background.ts из палитры текущей темы. */
+
+body[data-bg="matte"] #bg-canvas {
+  display: none;
+}
+
+/* Звёздочки у нижнего края: статичный холст, рисует stars.ts. */
+.bg-stars {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+body[data-bg="matte"] .bg-stars {
+  display: block;
+}
+body[data-bg="matte"] .bg {
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.05), transparent 60%),
+    linear-gradient(180deg, rgb(var(--matte-top, 40, 40, 44)) 0%, rgb(var(--matte-bottom, 24, 24, 27)) 100%);
+}
+
+/* Мелкое зерно: градиент не «полосит», а поверхность выглядит матовой, а не пластиковой. */
+body[data-bg="matte"] .bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
 /* ---------- Анимации выключены в настройках ---------- */
 
 body.no-motion *,

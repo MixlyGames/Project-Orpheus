@@ -3,7 +3,7 @@
 
 export type NavPosition = "left" | "top";
 export type Theme = "dark" | "light";
-export type BgMode = "silk" | "image" | "video";
+export type BgMode = "silk" | "matte" | "image" | "video";
 export type AvatarMode = "3d" | "2d";
 export type AvatarPlace = "chat" | "desktop" | "both" | "off";
 export const AVATAR_PLACES: readonly AvatarPlace[] = ["chat", "desktop", "both", "off"];
@@ -103,7 +103,7 @@ function load(): Settings {
       theme,
       animations: typeof p.animations === "boolean" ? p.animations : DEFAULTS.animations,
       bgAnimated: typeof p.bgAnimated === "boolean" ? p.bgAnimated : DEFAULTS.bgAnimated,
-      bgMode: p.bgMode === "image" || p.bgMode === "video" ? p.bgMode : "silk",
+      bgMode: p.bgMode === "image" || p.bgMode === "video" || p.bgMode === "matte" ? p.bgMode : "silk",
       bgDim: typeof p.bgDim === "number" ? clamp(Math.round(p.bgDim), 0, 80) : DEFAULTS.bgDim,
       bgImageName: typeof p.bgImageName === "string" ? p.bgImageName : "",
       bgVideoName: typeof p.bgVideoName === "string" ? p.bgVideoName : "",

@@ -3,6 +3,7 @@
 // Шёлк рисуется в половинном разрешении, чтобы почти не нагружать видеокарту.
 
 import { getSettings, onSettings, updateSettings, type BgMode, type Settings } from "./settings";
+import { setMatteStars } from "./stars";
 import { deleteMedia, loadMedia, MEDIA_LIMITS, saveMedia, type MediaKind } from "./media";
 
 const VERT = `
@@ -81,6 +82,21 @@ const SKIN_PALETTES: Record<string, Palette> = {
   cream: { a: [0.96, 0.94, 0.89], b: [0.86, 0.81, 0.7], h: [-0.06, -0.06, -0.08] },
   mist: { a: [0.91, 0.93, 0.96], b: [0.74, 0.79, 0.88], h: [-0.06, -0.06, -0.08] },
 };
+
+// ---------- Матовый фон ----------
+
+const to255 = (v: number): number => Math.max(0, Math.min(255, Math.round(v * 255)));
+
+/**
+ * Цвета матового фона берутся из той же палитры, что у шёлка: верх чуть светлее, низ темнее.
+ * Так оттенок темы (Графит, Полночь, Крем, Туман) сразу влияет и на матовый фон.
+ * Пишутся CSS-переменные на .bg, сам градиент задан в styles.css.
+ */
+function setMatteColors(el: HTMLElement, p: Palette): void {
+  const mix = (k: number): string => p.a.map((a, i) => to255(a + (p.b[i] - a) * k)).join(", ");
+  el.style.setProperty("--matte-top", mix(0.36));
+  el.style.setProperty("--matte-bottom", mix(0.12));
+}
 
 // ---------- Пользовательские файлы ----------
 
@@ -286,11 +302,15 @@ export function startBackground(): void {
     const my = ++token;
 
     bg!.style.setProperty("--bg-dim", String(s.bgDim / 100));
-    setPalette(SKIN_PALETTES[s.skin] ?? PALETTES[s.theme]);
+    const palette = SKIN_PALETTES[s.skin] ?? PALETTES[s.theme];
+    setPalette(palette);
+    setMatteColors(bg!, palette);
 
     // Какой режим реально можно показать: если файла нет или он не открылся, остаётся шёлк.
     let effective: BgMode = "silk";
-    if (s.bgMode !== "silk") {
+    if (s.bgMode === "matte") {
+      effective = "matte"; // файлов и шейдера не нужно: фон рисует CSS (styles.css)
+    } else if (s.bgMode !== "silk") {
       const url = await ensureUrl(s.bgMode, s);
       if (my !== token) return; // за это время настройки поменялись
       if (url) {
@@ -305,6 +325,7 @@ export function startBackground(): void {
     }
 
     document.body.dataset.bg = effective;
+    setMatteStars(effective === "matte");
 
     if (effective === "video") {
       if (s.bgAnimated) void video!.play().catch(() => {});
