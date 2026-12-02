@@ -54,17 +54,34 @@ function makeTitle(text: string): string {
 
 const SUBTITLES = [
   "О чём поговорим?",
-  "Чем займёмся сегодня?",
-  "Что у тебя на уме?",
   "С чего начнём?",
+  "Работаем или прокрастинируем?",
+  "Что сегодня ломаем и чиним?",
+  "Есть идея или будем искать?",
+  "Один маленький фикс на пять минут?",
+  "Кодим, болтаем или залипаем на звёзды?",
+  "Дедлайн горит или пока только тлеет?",
+  "Что у тебя на уме?",
+  "Я тут. Рассказывай.",
 ];
+
+const GREETINGS = {
+  night: ["Доброй ночи", "Опять не спится", "Ночная смена"],
+  morning: ["Доброе утро", "Утро доброе", "С пробуждением"],
+  day: ["Добрый день", "Привет", "Рада видеть"],
+  evening: ["Добрый вечер", "Привет", "Вечер в хату"],
+};
+
+function pick<T>(items: T[]): T {
+  return items[Math.floor(Math.random() * items.length)];
+}
 
 function dayPart(): string {
   const h = new Date().getHours();
-  if (h < 5) return "Доброй ночи";
-  if (h < 12) return "Утро доброе)";
-  if (h < 18) return "Добрый день";
-  return "Добрый вечер";
+  if (h < 5) return pick(GREETINGS.night);
+  if (h < 12) return pick(GREETINGS.morning);
+  if (h < 18) return pick(GREETINGS.day);
+  return pick(GREETINGS.evening);
 }
 
 function refreshGreeting(): void {
@@ -343,11 +360,6 @@ input.addEventListener("keydown", (e) => {
 sendBtn.addEventListener("click", () => {
   if (controller) stop();
   else void send(input.value);
-});
-
-
-document.querySelectorAll<HTMLButtonElement>(".chip").forEach((chip) => {
-  chip.addEventListener("click", () => void send(chip.dataset.prompt ?? chip.textContent ?? ""));
 });
 
 // Вернулись в раздел «Чат»: ставим курсор в поле ввода.
