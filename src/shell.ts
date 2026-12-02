@@ -36,16 +36,16 @@ import { initCoreSuppression } from "./core/suppression";
 
 // ---------- Разделы ----------
 
-export type ViewId = "chat" | "history" | "avatar" | "achievements" | "model" | "control" | "settings" | "debug";
+export type ViewId = "chat" | "history" | "avatar" | "voice" | "achievements" | "model" | "control" | "settings" | "debug";
 
 // Порядок для направления сдвига при смене раздела. «Аватар» открывается из «Управления».
-const VIEW_ORDER: ViewId[] = ["chat", "history", "control", "model", "avatar", "achievements", "settings", "debug"];
+const VIEW_ORDER: ViewId[] = ["chat", "history", "avatar", "voice", "model", "control", "achievements", "settings", "debug"];
 
 // Разделы, которые открываются по Ctrl + 1…5 (у «Аватара» своей кнопки на панели нет).
 const HOTKEY_VIEWS: ViewId[] = ["chat", "history", "control", "settings", "debug"];
 
 // Вложенные разделы подсвечивают на панели кнопку своего родителя.
-const DOCK_PARENT: Partial<Record<ViewId, ViewId>> = { avatar: "control", achievements: "control", model: "control" };
+const DOCK_PARENT: Partial<Record<ViewId, ViewId>> = { achievements: "control", history: "chat" };
 
 function dockView(id: ViewId): ViewId {
   return DOCK_PARENT[id] ?? id;
@@ -82,8 +82,6 @@ const historySearch = byId<HTMLInputElement>("history-search");
 const historyList = byId<HTMLElement>("history-list");
 const historyEmpty = byId<HTMLElement>("history-empty");
 const historyStart = byId<HTMLButtonElement>("history-start");
-
-const ctlProvider = byId<HTMLElement>("ctl-provider");
 
 const setAva = byId<HTMLElement>("set-ava");
 const setName = byId<HTMLElement>("set-name");
@@ -138,36 +136,114 @@ export function onView(listener: (v: ViewId) => void): void {
   viewListeners.add(listener);
 }
 
-// ---------- «Капля» под активной кнопкой ----------
+// ---------- Линия под активной кнопкой ----------
+// Сверху это тонкая полоска под кнопкой, слева вертикальная полоска у левого края кнопки.
+// При смене раздела линия летит к новой кнопке, на лету чуть вытягивается («жидкая»),
+// а по прибытии пружинит. К соседней кнопке летит спокойнее и пружинит в меру,
+// к дальней быстрее и пружинит чуть сильнее.
 
 type Rect = { left: number; top: number; width: number; height: number };
 let thumbRect: Rect | null = null;
+let thumbIndex = -1;
+
+const LINE = 2; // толщина линии, px
+const LINE_WIDTH = 16; // длина линии под активной вкладкой сверху, px
+
+function activeIndex(): number {
+  return dockBtns.findIndex((b) => b.dataset.view === dockView(current));
+}
 
 function measure(): Rect | null {
-  const btn = dockBtns.find((b) => b.dataset.view === dockView(current));
+  const btn = dockBtns[activeIndex()];
   if (!btn) return null;
+  if (document.body.dataset.nav === "left") {
+    const h = Math.round(btn.offsetHeight * 0.5);
+    return {
+      left: btn.offsetLeft - 4,
+      top: btn.offsetTop + (btn.offsetHeight - h) / 2,
+      width: LINE,
+      height: h,
+    };
+  }
   return {
-    left: btn.offsetLeft,
-    top: btn.offsetTop,
-    width: btn.offsetWidth,
-    height: btn.offsetHeight,
+    left: btn.offsetLeft + (btn.offsetWidth - LINE_WIDTH) / 2,
+    top: btn.offsetTop + btn.offsetHeight + 1,
+    width: LINE_WIDTH,
+    height: LINE,
   };
 }
 
-function keyframe(r: Rect): Keyframe {
-  return {
-    left: `${r.left}px`,
-    top: `${r.top}px`,
-    width: `${r.width}px`,
-    height: `${r.height}px`,
-  };
+/** Характер полёта: доля времени на перелёт, сила отскока (px), насколько линия тянется на лету. */
+type Flight = { duration: number; travel: number; bounce: number; stretch: number };
+
+function flight(steps: number): Flight {
+  return steps <= 1
+    ? { duration: 640, travel: 0.48, bounce: 5, stretch: 0.3 } // соседняя: не спеша, средний отскок
+    : { duration: 700, travel: 0.4, bounce: 8, stretch: 0.38 }; // дальняя: быстрее, отскок сильнее
+}
+
+/** Разгон без резкого старта и прилёт с остаточной скоростью, чтобы отскок выглядел естественно. */
+function launch(s: number): number {
+  const m = 1.2; // скорость в момент прилёта
+  return 3 * s * s - 2 * s * s * s + m * (s * s * s - s * s);
+}
+
+function flightFrames(from: Rect, to: Rect, f: Flight, vertical: boolean): Keyframe[] {
+  const p0 = vertical ? from.top : from.left;
+  const p1 = vertical ? to.top : to.left;
+  const s0 = vertical ? from.height : from.width;
+  const s1 = vertical ? to.height : to.width;
+  const dist = p1 - p0;
+  const dir = Math.sign(dist) || 1;
+  const maxStretch = Math.min(Math.abs(dist) * f.stretch, 56);
+
+  const N = 48;
+  const frames: Keyframe[] = [];
+  for (let i = 0; i <= N; i++) {
+    const u = i / N;
+    let pos = p1;
+    let size = s1;
+    if (i < N && u < f.travel) {
+      const s = u / f.travel;
+      const e = launch(s);
+      pos = p0 + dist * e;
+      size = s0 + (s1 - s0) * e + maxStretch * Math.sin(Math.PI * s);
+    } else if (i < N) {
+      // Затухающее покачивание вокруг цели: сначала проскакивает вперёд, потом назад.
+      const v = (u - f.travel) / (1 - f.travel);
+      const off = f.bounce * Math.sin(v * Math.PI * 2.2) * Math.exp(-4.5 * v);
+      pos = p1 + dir * off;
+      size = s1 - Math.abs(off) * 0.6; // при ударе чуть сжимается
+    }
+    frames.push(
+      vertical
+        ? { left: `${to.left}px`, width: `${to.width}px`, top: `${pos}px`, height: `${size}px` }
+        : { left: `${pos}px`, width: `${size}px`, top: `${to.top}px`, height: `${to.height}px` },
+    );
+  }
+  return frames;
 }
 
 function placeThumb(animate: boolean): void {
   const next = measure();
   if (!next) return;
-  const prev = thumbRect;
+  const fromIndex = thumbIndex;
+  let start = thumbRect;
   thumbRect = next;
+  thumbIndex = activeIndex();
+
+  // Если линия ещё летит, новый полёт начинается с того места, где она сейчас.
+  const flying = dockThumb.getAnimations();
+  if (flying.length > 0) {
+    const cs = getComputedStyle(dockThumb);
+    start = {
+      left: parseFloat(cs.left),
+      top: parseFloat(cs.top),
+      width: parseFloat(cs.width),
+      height: parseFloat(cs.height),
+    };
+    flying.forEach((a) => a.cancel());
+  }
 
   Object.assign(dockThumb.style, {
     left: `${next.left}px`,
@@ -176,18 +252,13 @@ function placeThumb(animate: boolean): void {
     height: `${next.height}px`,
   });
 
-  if (!animate || !prev || motionReduced()) return;
+  if (!animate || !start || fromIndex < 0 || motionReduced()) return;
 
-  // На полпути капля растягивается на обе кнопки, а затем «перетекает» в новую.
-  const left = Math.min(prev.left, next.left);
-  const top = Math.min(prev.top, next.top);
-  const right = Math.max(prev.left + prev.width, next.left + next.width);
-  const bottom = Math.max(prev.top + prev.height, next.top + next.height);
-  const mid: Rect = { left, top, width: right - left, height: bottom - top };
-
-  dockThumb.animate([keyframe(prev), { ...keyframe(mid), offset: 0.5 }, keyframe(next)], {
-    duration: 520,
-    easing: "cubic-bezier(0.65, 0, 0.25, 1)",
+  const f = flight(Math.abs(thumbIndex - fromIndex));
+  const vertical = document.body.dataset.nav === "left";
+  dockThumb.animate(flightFrames(start, next, f, vertical), {
+    duration: f.duration,
+    easing: "linear",
   });
 }
 
@@ -244,11 +315,11 @@ dockBtns.forEach((b) => {
   b.addEventListener("click", () => showView(b.dataset.view as ViewId));
 });
 
-// Ctrl + 1…5: быстрый переход между разделами. Esc во вложенных разделах («Аватар», «Достижения»)
+// Ctrl + 1…5: быстрый переход между разделами. Esc во вложенном разделе («Достижения»)
 // возвращает в «Управление».
 document.addEventListener("keydown", (e) => {
   if (!document.body.classList.contains("is-chat")) return;
-  const nested = current === "avatar" || current === "achievements" || current === "model";
+  const nested = current === "achievements";
   if (e.key === "Escape" && nested && !e.ctrlKey && !e.altKey && !e.metaKey) {
     showView("control");
     return;
@@ -441,7 +512,6 @@ function applySettings(): void {
   markSeg(placeBtns, "placeOpt", s.avatarPlace);
 
   markSeg(providerBtns, "providerOpt", s.provider);
-  ctlProvider.textContent = providerFor(s.provider).name;
 
   // Размеры панели поменялись: ставим каплю на место без анимации.
   requestAnimationFrame(() => placeThumb(false));
@@ -572,11 +642,16 @@ onSettings(applySettings);
 
 // ---------- Запуск ----------
 
-/** Настройки: слева список разделов, справа виден один. Сами настройки живут в старых элементах. */
+/** Настройки: все разделы идут одной лентой. Список слева прокручивает к разделу, а подсветка следует за тем, что сейчас на экране. */
 function initSettingsNav(): void {
   const main = document.querySelector<HTMLElement>(".set-main");
+  const page = main?.closest<HTMLElement>(".page");
   const btns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-set-nav]"));
-  if (!main || btns.length === 0) return;
+  if (!main || !page || btns.length === 0) return;
+  const sections = Array.from(main.querySelectorAll<HTMLElement>(":scope > [data-set-sec]"));
+  // Скрытые разделы (например, Dev без режима разработчика) в ленте не участвуют.
+  const shown = (): HTMLElement[] => sections.filter((s) => s.offsetParent !== null);
+
   const select = (id: string): void => {
     main.dataset.active = id;
     btns.forEach((b) => {
@@ -585,11 +660,62 @@ function initSettingsNav(): void {
       b.setAttribute("aria-pressed", String(on));
     });
   };
-  btns.forEach((b) => b.addEventListener("click", () => select(b.dataset.setNav ?? "profile")));
-  // Режим разработчика выключили, пока был открыт его раздел: возвращаемся к первому.
-  new MutationObserver(() => {
-    if (main.dataset.active === "dev" && !document.body.classList.contains("dev-mode")) select("profile");
-  }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+
+  // Пустое место под лентой: чтобы даже короткий последний раздел можно было довести до верха.
+  const pad = (): void => {
+    const list = shown();
+    const last = list[list.length - 1];
+    if (!last) return;
+    main.style.paddingBottom = `${Math.max(0, page.clientHeight - last.offsetHeight - 48)}px`;
+  };
+
+  // Активен последний раздел, верх которого уже дошёл до линии чуть ниже верха страницы.
+  let lockUntil = 0;
+  const spy = (): void => {
+    if (performance.now() < lockUntil) return;
+    const line = page.getBoundingClientRect().top + 48;
+    const list = shown();
+    let id = list[0]?.dataset.setSec ?? "profile";
+    for (const s of list) {
+      if (s.getBoundingClientRect().top <= line) id = s.dataset.setSec ?? id;
+    }
+    if (id !== main.dataset.active) select(id);
+  };
+
+  btns.forEach((b) =>
+    b.addEventListener("click", () => {
+      const id = b.dataset.setNav ?? "profile";
+      const target = sections.find((s) => s.dataset.setSec === id);
+      if (!target) return;
+      select(id);
+      // Пока едем к разделу, подсветку не трогаем, иначе она замигает по пути.
+      lockUntil = performance.now() + (motionReduced() ? 0 : 700);
+      target.scrollIntoView({ behavior: motionReduced() ? "auto" : "smooth", block: "start" });
+    }),
+  );
+
+  let ticking = false;
+  page.addEventListener(
+    "scroll",
+    () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        spy();
+      });
+    },
+    { passive: true },
+  );
+
+  const refresh = (): void => {
+    pad();
+    spy();
+  };
+  new ResizeObserver(refresh).observe(page);
+  // Режим разработчика включили или выключили: набор разделов в ленте поменялся.
+  new MutationObserver(refresh).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  refresh();
 }
 
 /** Оформление: акцентный цвет (кружки и свой цвет) и заливка у ползунков. */

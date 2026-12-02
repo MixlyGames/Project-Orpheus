@@ -281,3 +281,42 @@ body.no-motion .chat-wrap .agent {
     transition: none;
   }
 }
+
+/* Кнопка удаления под каждым чатом в рейке */
+.rail-chat-del {
+  display: flex;
+  flex: none;
+  align-self: flex-end;
+  align-items: center;
+  gap: 5px;
+  margin: 0 6px 4px 0;
+  padding: 4px 7px;
+  font: inherit;
+  font-size: 0.72rem;
+  color: var(--muted);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  transition: color 0.2s, background 0.2s;
+}
+
+.rail-chat-del svg {
+  width: 14px;
+  height: 14px;
+}
+
+.rail-chat-del span {
+  display: none;
+}
+
+.rail-chat-del:hover,
+.rail-chat-del:focus-visible,
+.rail-chat-del.is-confirm {
+  color: #ff6b6b;
+  background: rgba(255, 107, 107, 0.12);
+}
+
+.rail-chat-del.is-confirm span {
+  display: inline;
+}

@@ -9,12 +9,14 @@ import { installGlobalErrorLogging, log } from "./log";
 import "./memories/overlay"; // путь поправь под свой
 import { installContextMenu } from "./contextmenu";
 import { initUiScale } from "./ui-scale";
+import { showHorrorDisclaimer } from "./horror-disclaimer";
 
 installGlobalErrorLogging();
 initUiScale();
 installContextMenu();
 log("system", "info", "Приложение запущено.");
 startBackground();
+showHorrorDisclaimer();
 
 // ---------- Профиль (хранится локально, только на этом компьютере) ----------
 

@@ -1,0 +1,83 @@
+#orph-warn {
+  border: 0;
+  margin: 0;
+  padding: 24px;
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100vh;
+  max-width: 100vw;
+  max-height: 100vh;
+  background: #000;
+  color: #ddd;
+  font-family: "JetBrains Mono Variable", monospace;
+  overflow: auto;
+}
+#orph-warn::backdrop {
+  background: transparent;
+}
+#orph-warn[open] {
+  display: flex;
+  animation: orph-in 1.5s ease;
+}
+#orph-warn .bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 36px;
+  display: flex;
+  justify-content: flex-end;
+  user-select: none;
+}
+#orph-warn .bar button {
+  width: 46px;
+  background: transparent;
+  border: 0;
+  color: #888;
+  font: inherit;
+  cursor: pointer;
+}
+#orph-warn .bar button:hover {
+  background: #222;
+  color: #fff;
+}
+#orph-warn .box {
+  margin: auto;
+  max-width: 560px;
+  text-align: center;
+  line-height: 1.6;
+}
+#orph-warn h1 {
+  color: #c4161c;
+  letter-spacing: 0.35em;
+  font-size: 2rem;
+  margin: 0 0 24px;
+}
+#orph-warn .note {
+  color: #888;
+  font-size: 0.85rem;
+}
+#orph-warn .choices button {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px;
+  background: transparent;
+  color: #ddd;
+  border: 1px solid #555;
+  font: inherit;
+  cursor: pointer;
+}
+#orph-warn .choices button:hover,
+#orph-warn .choices button:focus-visible {
+  border-color: #c4161c;
+  color: #fff;
+  outline: none;
+}
+@keyframes orph-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #orph-warn[open] { animation: none; }
+}

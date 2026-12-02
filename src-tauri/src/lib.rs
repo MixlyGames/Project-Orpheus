@@ -1,5 +1,6 @@
 use tauri::Manager;
 
+mod browser;
 mod platforms;
 mod seat;
 mod web;
@@ -45,6 +46,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .manage(browser::Browser::default())
         .on_window_event(|window, event| {
             // Пет Орфеи живёт в отдельном окне поверх остальных. Если закрыли главное окно, завершаем
             // приложение целиком, иначе пет остался бы на экране без интерфейса.
@@ -60,7 +62,9 @@ pub fn run() {
             platforms::list_ledges,
             seat::imp::seat_watch,
             seat::imp::clip_cursor,
-            web::web_search_html
+            web::web_search_html,
+            browser::browser_call,
+            browser::browser_stop
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

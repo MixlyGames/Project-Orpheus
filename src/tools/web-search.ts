@@ -1,49 +1,27 @@
-// Инструмент web_search для облачных провайдеров: поиск в DuckDuckGo через Rust-команду web_search_html
-// (из окна запросы блокирует CORS). Лимиты те же, что у Орфеи в tools.py, чтобы не раздувать контекст.
-// Rust отдаёт сырой HTML выдачи, здесь он разбирается: если DuckDuckGo сменит вёрстку, чинить надо только parseResults.
+// Инструмент web_search для облачных провайдеров. Выдачу получаем через общий браузер Playwright (src/browser)
+// и пробуем поисковики по очереди (src/tools/search-engines.ts): если один лёг или просит капчу, берём следующий.
+// Платных API нет: поисковики открываются как обычные страницы.
+//
+// Порядок такой. Сначала все поисковики по очереди без окна. Если ни один не ответил, а кто-то просил капчу,
+// один раз открываем окно браузера на этом поисковике, человек решает капчу сам, и поиск продолжается.
+// Если браузера нет (нет Node.js, Edge или Chrome), работает прежний путь: Rust-команда web_search_html
+// (DuckDuckGo, из окна запросы блокирует CORS). Лимиты те же, что у Орфеи в tools.py.
 
 import { invoke } from "@tauri-apps/api/core";
+import { BrowserError, describeBrowserError, fetchHtml, isBrowserUnavailable } from "../browser/client";
 import type { Source } from "../llm";
+import { log } from "../log";
+import { FALLBACK_ENGINE, enabledEngines, parseEngineHtml, type SearchEngine } from "./search-engines";
 import type { ToolDef } from "./types";
 
 const MAX_RESULTS = 5; // сколько результатов брать
 const SNIPPET_LEN = 350; // длина выдержки из каждого результата
 const TOTAL_LEN = 2500; // общий потолок текста для модели
-const TITLE_LEN = 120;
 const UI_SNIPPET_LEN = 300;
 
 const BLOCKED = /anomaly|captcha|unusual traffic|bots use duckduckgo/i;
 
-const isHttp = (url: string): boolean => /^https?:\/\//i.test(url);
-
-/** Ссылки в выдаче идут через редирект DuckDuckGo: настоящий адрес лежит в параметре uddg. */
-function realUrl(href: string): string {
-  try {
-    const u = new URL(href, "https://duckduckgo.com");
-    const url = u.searchParams.get("uddg") ?? u.href;
-    return isHttp(url) ? url : "";
-  } catch {
-    return "";
-  }
-}
-
-function parseResults(html: string): Source[] {
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  const out: Source[] = [];
-  for (const el of Array.from(doc.querySelectorAll(".result"))) {
-    if (el.classList.contains("result--ad")) continue;
-    const a = el.querySelector<HTMLAnchorElement>("a.result__a");
-    if (!a) continue;
-    const url = realUrl(a.getAttribute("href") ?? "");
-    if (!url) continue;
-    out.push({
-      title: (a.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, TITLE_LEN),
-      url,
-      snippet: (el.querySelector(".result__snippet")?.textContent ?? "").replace(/\s+/g, " ").trim(),
-    });
-  }
-  return out;
-}
+const isAbort = (err: unknown): boolean => err instanceof DOMException && err.name === "AbortError";
 
 /** Код ошибки из Rust (timeout, network, http_NNN, empty) в короткую причину для человека. */
 function failureReason(code: string): string {
@@ -55,11 +33,66 @@ function failureReason(code: string): string {
   return "поиск недоступен";
 }
 
+type Outcome =
+  | { kind: "results"; engine: SearchEngine; results: Source[] }
+  | { kind: "none" } // поисковики ответили, но ничего не нашли
+  | { kind: "blocked"; reason: string }; // капча или сбой у всех
+
+/**
+ * Поиск через браузер по цепочке поисковиков. Бросает AbortError или BrowserError «браузера нет»:
+ * в этом случае вызывающий уходит на запасной путь.
+ */
+async function searchWithBrowser(
+  query: string,
+  signal: AbortSignal,
+  onCaptcha: (engine: SearchEngine | null) => void,
+): Promise<Outcome> {
+  let answered = false;
+  let captchaEngine: SearchEngine | undefined;
+  let lastReason = "поиск недоступен";
+
+  const attempt = async (engine: SearchEngine, interactive: boolean): Promise<Source[] | null> => {
+    try {
+      const page = await fetchHtml(engine.url(query), {
+        waitFor: engine.waitFor,
+        interactive,
+        signal,
+        onCaptcha: (state) => onCaptcha(state === "waiting" ? engine : null),
+      });
+      answered = true;
+      return parseEngineHtml(page.html, engine);
+    } catch (err) {
+      if (isAbort(err) || isBrowserUnavailable(err)) throw err;
+      const code = err instanceof BrowserError ? err.code : "internal";
+      if (code === "captcha") captchaEngine ??= engine;
+      lastReason = describeBrowserError(code);
+      log("system", "info", `Поиск через ${engine.name} не удался.`, code);
+      return null;
+    }
+  };
+
+  // Проход 1: без окна, по очереди. Окно с капчей не показываем, пока есть другие варианты.
+  for (const engine of enabledEngines()) {
+    const results = await attempt(engine, false);
+    if (results === null) continue;
+    if (results.length > 0) return { kind: "results", engine, results };
+    log("system", "info", `${engine.name} ответил, но результатов не разобрано.`);
+  }
+
+  // Проход 2: никто не дал выдачу, но кто-то просил капчу. Один раз открываем окно на этом поисковике.
+  if (captchaEngine) {
+    const results = await attempt(captchaEngine, true);
+    if (results && results.length > 0) return { kind: "results", engine: captchaEngine, results };
+  }
+
+  return answered ? { kind: "none" } : { kind: "blocked", reason: lastReason };
+}
+
 export const webSearchTool: ToolDef = {
   name: "web_search",
   description:
-    "Ищет информацию в интернете (DuckDuckGo). Используй, когда нужны свежие факты, новости, цены, версии, " +
-    "документация или то, в чём ты не уверен. Запрос формулируй коротко, как для поисковика. " +
+    "Ищет информацию в интернете (DuckDuckGo, Bing, Google). Используй, когда нужны свежие факты, новости, цены, " +
+    "версии, документация или то, в чём ты не уверен. Запрос формулируй коротко, как для поисковика. " +
     "Если поиск ничего не дал, честно скажи об этом и не выдумывай.",
   parameters: {
     type: "object",
@@ -80,20 +113,43 @@ export const webSearchTool: ToolDef = {
     };
     onStep?.({ id, status: "running", query, sources: [] });
 
-    let html: string;
+    let engineName: string;
+    let results: Source[];
     try {
-      html = await invoke<string>("web_search_html", { query });
+      const outcome = await searchWithBrowser(query, signal, (engine) => {
+        // Пока человек решает капчу, в ленте вместо запроса видна подсказка.
+        const shown = engine ? `Нужна капча (${engine.name}): реши её в окне браузера` : query;
+        onStep?.({ id, status: "running", query: shown, sources: [] });
+      });
+      if (outcome.kind === "blocked") return fail(outcome.reason);
+      if (outcome.kind === "none") {
+        onStep?.({ id, status: "done", query, sources: [] });
+        return "Ничего не найдено. Скажи об этом честно, не выдумывай.";
+      }
+      engineName = outcome.engine.name;
+      results = outcome.results;
     } catch (err) {
-      return fail(failureReason(String(err)));
+      if (isAbort(err)) throw err;
+      if (!isBrowserUnavailable(err)) return fail(err instanceof BrowserError ? describeBrowserError(err.code) : "поиск недоступен");
+
+      // Запасной путь: браузера нет, берём DuckDuckGo через Rust.
+      log("system", "info", "Браузер для поиска недоступен, использую запасной путь.", err instanceof BrowserError ? err.code : String(err));
+      let html: string;
+      try {
+        html = await invoke<string>("web_search_html", { query });
+      } catch (rustErr) {
+        return fail(failureReason(String(rustErr)));
+      }
+      if (signal.aborted) throw new DOMException("Поиск отменён.", "AbortError");
+      engineName = FALLBACK_ENGINE.name;
+      results = parseEngineHtml(html, FALLBACK_ENGINE);
+      if (results.length === 0) {
+        return BLOCKED.test(html)
+          ? fail("DuckDuckGo просит капчу, поиск временно недоступен")
+          : (onStep?.({ id, status: "done", query, sources: [] }), "Ничего не найдено. Скажи об этом честно, не выдумывай.");
+      }
     }
     if (signal.aborted) throw new DOMException("Поиск отменён.", "AbortError");
-
-    const results = parseResults(html);
-    if (results.length === 0) {
-      return BLOCKED.test(html)
-        ? fail("DuckDuckGo просит капчу, поиск временно недоступен")
-        : (onStep?.({ id, status: "done", query, sources: [] }), "Ничего не найдено. Скажи об этом честно, не выдумывай.");
-    }
 
     const lines: string[] = [];
     const sources: Source[] = [];
@@ -109,7 +165,8 @@ export const webSearchTool: ToolDef = {
     }
     if (lines.length === 0) return fail("в выдаче не нашлось текста");
 
+    log("system", "info", `Поиск: ответил ${engineName}, источников ${sources.length}.`);
     onStep?.({ id, status: "done", query, sources });
-    return `Результаты поиска по «${query}»:\n${lines.join("\n")}`;
+    return `Результаты поиска по «${query}» (${engineName}):\n${lines.join("\n")}`;
   },
 };

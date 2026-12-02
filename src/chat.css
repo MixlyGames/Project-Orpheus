@@ -829,3 +829,20 @@ body[data-nav="top"] .chat-head {
     transition: none;
   }
 }
+
+/* Размеры текста по образцу */
+.empty .title {
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+
+.composer textarea {
+  font-size: 1.03rem;
+  font-weight: 500;
+}
+
+body[data-nav="top"] .dock-btn,
+body[data-nav="top"] .dock-btn .dock-label {
+  font-size: 1.02rem;
+  font-weight: 600;
+}

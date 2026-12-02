@@ -131,7 +131,7 @@ body[data-nav="left"] .dock {
   transform: translateY(-50%);
 }
 
-/* Два ряда, как у первоисточника: сверху узкая строка с кнопками окна, под ней панель вкладок.
+/* Cверху узкая строка с кнопками окна, под ней панель вкладок.
    Высоты связаны: строка окна 30px, панель 38px (30 + 2*3 + 2 рамки), `.views` ниже начинается с 74px. */
 body[data-nav="top"] .dock {
   top: 30px;
@@ -140,6 +140,11 @@ body[data-nav="top"] .dock {
   border-radius: 999px;
   flex-direction: row;
   transform: translateX(-50%);
+  /* Без подложки: только вкладки и линия под активной. */
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
 }
 
 body[data-nav="top"] .titlebar {
@@ -176,9 +181,38 @@ body[data-nav="top"] .win-btn svg {
   transition: color 0.25s;
 }
 
-.dock-btn:hover,
+/* Неактивные кнопки серые, при наведении светлеют наполовину, активная ярко-белая.
+   Без свечения: выделение только цветом и лёгким увеличением. */
+.dock-btn:hover {
+  color: color-mix(in srgb, var(--text) 55%, var(--muted));
+}
+
 .dock-btn.is-active {
   color: var(--text);
+}
+
+/* Кнопка чуть подрастает с лёгким отскоком. Масштаб через transform,
+   чтобы ширина кнопок не менялась и линия не съезжала. */
+.dock-btn {
+  transition:
+    color 0.25s,
+    transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.dock-btn.is-active {
+  transform: scale(1.06);
+}
+
+body.no-motion .dock-btn,
+body.no-motion .dock-btn svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-btn,
+  .dock-btn svg {
+    transition: none;
+  }
 }
 
 .dock-btn:focus-visible {
@@ -236,19 +270,17 @@ body.nav-no-labels[data-nav="top"] .dock-btn {
   padding: 0 13px;
 }
 
-/* «Капля» под активной кнопкой: двигает JS (shell.ts) */
+/* Светящаяся линия под активной кнопкой (слева — у её левого края). Положение и полёт
+   с отскоком задаёт JS (shell.ts, placeThumb). */
 .dock-thumb {
   position: absolute;
   z-index: 0;
-  border-radius: 20px;
-  border: 1px solid rgba(var(--fg-rgb), 0.14);
-  background: rgba(var(--fg-rgb), 0.12);
-  box-shadow: inset 0 1px 0 rgba(var(--fg-rgb), 0.1);
-  pointer-events: none;
-}
-
-body[data-nav="top"] .dock-thumb {
   border-radius: 999px;
+  background: var(--text);
+  box-shadow:
+    0 0 6px rgba(var(--fg-rgb), 0.55),
+    0 0 14px rgba(var(--fg-rgb), 0.3);
+  pointer-events: none;
 }
 
 /* ---------- Страницы: История, Аватар, Управление, Настройки ---------- */
@@ -1126,14 +1158,8 @@ body[data-nav="top"] .dock-thumb {
   }
 }
 
-.set-main[data-active="profile"] > .panel:not([data-set-sec="profile"]),
-.set-main[data-active="chat"] > .panel:not([data-set-sec="chat"]),
-.set-main[data-active="ui"] > .panel:not([data-set-sec="ui"]),
-.set-main[data-active="look"] > .panel:not([data-set-sec="look"]),
-.set-main[data-active="data"] > .panel:not([data-set-sec="data"]),
-.set-main[data-active="dev"] > .panel:not([data-set-sec="dev"]),
-.set-main[data-active="about"] > .panel:not([data-set-sec="about"]) {
-  display: none;
+.set-main > .panel {
+  scroll-margin-top: 8px;
 }
 
 @media (max-width: 700px) {
@@ -1374,9 +1400,12 @@ body[data-nav="top"] .dock-thumb {
 }
 
 :root[style*="--accent:"] .dock-thumb {
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
+  background: var(--accent);
+  box-shadow:
+    0 0 6px rgba(var(--accent-rgb), 0.65),
+    0 0 14px rgba(var(--accent-rgb), 0.35);
 }
+
 
 :root[style*="--accent:"] .btn:hover:not(:disabled),
 :root[style*="--accent:"] .seg button:hover,
@@ -1504,3 +1533,74 @@ body[data-nav="top"] .dock-thumb {
   background: rgba(30, 40, 70, 0.14);
 }
 
+
+/* Две кнопки под кнопками окна. Пока без функционала: появляются вместе с панелью кнопок. */
+
+.tb-actions {
+  position: fixed;
+  z-index: 11;
+  top: 50px;
+  right: 14px;
+  display: flex;
+  gap: 8px;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s ease,
+    visibility 0s linear 0.2s;
+}
+
+body.is-chat .tb-actions {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.6s ease 0.45s,
+    visibility 0s;
+}
+
+/* Сверху строка окна ниже (30px), поэтому и кнопки ближе к краю. */
+body[data-nav="top"] .tb-actions {
+  top: 40px;
+}
+
+.tb-btn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  color: var(--muted);
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(var(--fg-rgb), 0.045);
+  backdrop-filter: blur(26px) saturate(125%);
+  box-shadow:
+    0 12px 30px rgba(var(--shadow-rgb), 0.4),
+    inset 0 1px 0 rgba(var(--fg-rgb), 0.06);
+  cursor: pointer;
+  transition: color 0.2s, background 0.2s, border-color 0.2s;
+}
+
+.tb-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.tb-btn:hover {
+  color: var(--text);
+  background: rgba(var(--fg-rgb), 0.1);
+  border-color: rgba(var(--fg-rgb), 0.24);
+}
+
+.tb-btn:focus-visible {
+  outline: 2px solid rgba(var(--fg-rgb), 0.45);
+  outline-offset: 2px;
+}
+
+:root[style*="--accent:"] .tb-btn:hover {
+  border-color: var(--accent-line);
+}
+
+:root[style*="--accent:"] .tb-btn:focus-visible {
+  outline-color: var(--accent);
+}

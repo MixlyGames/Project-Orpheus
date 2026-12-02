@@ -100,7 +100,23 @@ function renderList(): void {
       setOpen(false);
       focusComposer();
     });
-    list.append(btn);
+    // Мусорка под чатом. Удаляет со второго нажатия, чтобы не снести чат случайно.
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "rail-chat-del";
+    del.setAttribute("aria-label", `Удалить чат «${c.title}»`);
+    del.title = "Удалить чат";
+    del.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5M6.7 7v4M9.3 7v4" /></svg><span>Точно?</span>`;
+    del.addEventListener("click", () => {
+      if (del.classList.contains("is-confirm")) store.removeChat(c.id);
+      else del.classList.add("is-confirm");
+    });
+    // Увели курсор или фокус: подтверждение сбрасывается.
+    const disarm = (): void => del.classList.remove("is-confirm");
+    del.addEventListener("pointerleave", disarm);
+    del.addEventListener("blur", disarm);
+
+    list.append(btn, del);
   }
 
   list.scrollTop = scrollTop;

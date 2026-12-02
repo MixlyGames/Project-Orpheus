@@ -124,6 +124,23 @@
       </div>
     </main>
 
+    <!-- Две кнопки под кнопками окна: пока без функционала (стили в src/tb-actions.css). -->
+    <div class="tb-actions" id="tb-actions">
+      <button class="tb-btn" type="button" aria-label="Сетка" title="Сетка">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1.2" />
+          <rect x="9" y="2.5" width="4.5" height="4.5" rx="1.2" />
+          <rect x="2.5" y="9" width="4.5" height="4.5" rx="1.2" />
+          <rect x="9" y="9" width="4.5" height="4.5" rx="1.2" />
+        </svg>
+      </button>
+      <button class="tb-btn" type="button" aria-label="Меню" title="Меню">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 4.5h10M3 8h10M3 11.5h10" />
+        </svg>
+      </button>
+    </div>
+
     <!-- Панель кнопок: слева вертикально или сверху горизонтально (настраивается) -->
     <nav class="dock" id="dock" aria-label="Разделы" inert aria-hidden="true">
       <span class="dock-thumb" id="dock-thumb" aria-hidden="true"></span>
@@ -134,12 +151,25 @@
         </svg>
         <span class="dock-label">Чат</span>
       </button>
-      <button class="dock-btn" type="button" data-view="history" title="История (Ctrl+2)">
+      <button class="dock-btn" type="button" data-view="avatar" title="Аватар">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="8" cy="8" r="5.5" />
-          <path d="M8 5v3.2l2 1.3" />
+          <circle cx="8" cy="5.5" r="2.5" />
+          <path d="M3.2 13c.6-2.4 2.4-3.6 4.8-3.6s4.2 1.2 4.8 3.6" />
         </svg>
-        <span class="dock-label">История</span>
+        <span class="dock-label">Аватар</span>
+      </button>
+      <button class="dock-btn" type="button" data-view="voice" title="Голос">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 6.5v3M6 4.5v7M9 3v10M12 5.5v5" />
+        </svg>
+        <span class="dock-label">Голос</span>
+      </button>
+      <button class="dock-btn" type="button" data-view="model" title="ИИ">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="10" height="10" rx="2.5" />
+          <path d="M6 6.5h4M6 9.5h2.5" />
+        </svg>
+        <span class="dock-label">ИИ</span>
       </button>
 
       <button class="dock-btn" type="button" data-view="control" title="Управление (Ctrl+3)">
@@ -297,15 +327,27 @@
           </div>
         </section>
 
+        <!-- Голос: пока заглушка, своего экрана у озвучки ещё нет. -->
+        <section class="view" data-view="voice" inert aria-hidden="true">
+          <div class="page">
+            <div class="page-inner">
+              <header class="page-head">
+                <h2 class="title title-sm">Голос</h2>
+                <p class="subtitle">Озвучка ответов: ElevenLabs или локальная модель.</p>
+              </header>
+              <div class="empty-block">
+                <p class="empty-note">Скоро.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- Аватар -->
+
         <section class="view" data-view="avatar" inert aria-hidden="true">
           <div class="page">
             <div class="page-inner">
               <header class="page-head">
-                <button class="back-btn" type="button" data-back="control">
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
-                  Управление
-                </button>
                 <h2 class="title title-sm">Аватар</h2>
                 <p class="subtitle">Настройка и подключение персонажа Орфеи.</p>
               </header>
@@ -514,10 +556,6 @@
           <div class="page">
             <div class="page-inner">
               <header class="page-head">
-                <button class="back-btn" type="button" data-back="control">
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
-                  Управление
-                </button>
                 <h2 class="title title-sm">Модель</h2>
                 <p class="subtitle">Кто отвечает, как относится, что помнит и чем умеет пользоваться.</p>
               </header>
@@ -740,24 +778,6 @@
               </header>
 
               <div class="cards">
-                <article class="mod mod-link" data-open-view="model" role="button" tabindex="0" aria-label="Открыть настройки модели">
-                  <span class="mod-ico" aria-hidden="true">
-                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="10" height="10" rx="2.5" /><path d="M6 6.5h4M6 9.5h2.5" /></svg>
-                  </span>
-                  <h3 class="mod-title">Модель</h3>
-                  <p class="mod-desc">Языковая модель, которая отвечает в чате. API или локальная.</p>
-                  <span class="status is-live"><i></i><span id="ctl-provider">Заглушка</span></span>
-                </article>
-
-                <article class="mod">
-                  <span class="mod-ico" aria-hidden="true">
-                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5v3M6 4.5v7M9 3v10M12 5.5v5" /></svg>
-                  </span>
-                  <h3 class="mod-title">Голос</h3>
-                  <p class="mod-desc">Озвучка ответов: ElevenLabs или локальная модель.</p>
-                  <span class="status">Скоро</span>
-                </article>
-
                 <article class="mod">
                   <span class="mod-ico" aria-hidden="true">
                     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="4" height="7" rx="2" /><path d="M3.8 8a4.2 4.2 0 0 0 8.4 0M8 12.2V14" /></svg>
@@ -765,15 +785,6 @@
                   <h3 class="mod-title">Слух</h3>
                   <p class="mod-desc">Распознавание речи, чтобы говорить с Орфеей голосом.</p>
                   <span class="status">Скоро</span>
-                </article>
-
-                <article class="mod mod-link" data-open-view="avatar" role="button" tabindex="0" aria-label="Открыть настройки аватара">
-                  <span class="mod-ico" aria-hidden="true">
-                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5.5" r="2.5" /><path d="M3.2 13c.6-2.4 2.4-3.6 4.8-3.6s4.2 1.2 4.8 3.6" /></svg>
-                  </span>
-                  <h3 class="mod-title">Аватар</h3>
-                  <p class="mod-desc">Модель персонажа и анимации, липсинк с голосом.</p>
-                  <span class="status mod-open">Открыть →</span>
                 </article>
 
                 <article class="mod mod-link" data-open-view="achievements" role="button" tabindex="0" aria-label="Открыть достижения">
@@ -865,7 +876,7 @@
                 <div class="row">
                   <div class="row-text">
                     <p class="row-title">Кто отвечает</p>
-                    <p class="row-desc">Кто отвечает в чате. Ключ и модель для облачных провайдеров настраиваются в разделе «Модель» → «Провайдер».</p>
+                    <p class="row-desc">Кто отвечает в чате. Ключ и модель для облачных провайдеров настраиваются в разделе «ИИ» → «Провайдер».</p>
                   </div>
                   <div class="row-field">
                     <div data-provider-dd></div>
@@ -1043,8 +1054,8 @@
               <section class="panel" data-set-sec="about">
                 <h3 class="panel-title">О приложении</h3>
 
-                <p class="about-text">Project Orpheus: личная собеседница и помощник. Сейчас вместо настоящей модели работает заглушка, интерфейс уже готов к подключению LLM.</p>
-                <p class="about-text hotkeys">Ctrl + 1…5 переключают разделы.</p>
+                <p class="about-text">Project Orpheus: личная собеседница и компаньон в приключениях. Радуйтесь, веселитесь и вы всегда имеете возможность персонализировать Орфею под себя.</p>
+                <p class="about-text gamedev-studio">Данный проект разрабатывается командой OwlNestTeam. Если вам интересны наши другие проекты то всегда можете посмотреть на GitHub или же на Youtube.</p>
               </section>
               </div>
               </div>

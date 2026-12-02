@@ -8,6 +8,9 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+
+# Browser cache Playwright (cookies, cache, any other info): only on this PC
+.browser-profile*
 dist
 dist-ssr
 *.local

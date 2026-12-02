@@ -2,9 +2,10 @@
 // и добавить его в ALL ниже. Провайдеры берут список через enabledTools() и ничего не знают о конкретных инструментах.
 
 import type { ToolContext, ToolDef } from "./types";
+import { readPageTool } from "./read-page";
 import { webSearchTool } from "./web-search";
 
-const ALL: ToolDef[] = [webSearchTool];
+const ALL: ToolDef[] = [webSearchTool, readPageTool];
 
 // Храним только отключённые: новый инструмент по умолчанию включён.
 const DISABLED_KEY = "orpheus.tools.disabled";
