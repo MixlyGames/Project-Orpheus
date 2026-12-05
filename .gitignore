@@ -41,7 +41,11 @@ dist-ssr
 # Rust logs and temporary files
 *.rs.bk
 
+#Cross-Platforming
+/Cross/
 
+# Docs
 
 PROJECT.md
 CORE_SUPPRESSION.md
+
