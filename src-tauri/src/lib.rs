@@ -66,6 +66,7 @@ pub fn run() {
             web::web_search_html,
             browser::browser_call,
             browser::browser_stop,
+            browser::browser_set_channel,
             fs_tools::create_file,
             fs_tools::read_file,
             fs_tools::list_files

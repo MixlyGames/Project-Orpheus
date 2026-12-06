@@ -19,6 +19,7 @@ import {
 } from "../core/suppression";
 import { initGeminiSettings } from "./gemini-ui";
 import { initProviderSelects } from "./provider-ui";
+import { initBrowserView, initToolsView } from "../settings-tools";
 
 type TabId = "provider" | "relations" | "memory" | "tools" | "power";
 
@@ -110,4 +111,6 @@ export function initModelView(): void {
   initProviderSelects();
   initGeminiSettings(root);
   select("provider");
+  initToolsView();
+  initBrowserView();
 }

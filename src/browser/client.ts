@@ -132,3 +132,21 @@ export async function stopBrowser(): Promise<void> {
     // Уже остановлен.
   }
 }
+/** Запоминает выбранный браузер и перезапускает sidecar. null = авто. */
+export async function setBrowserChannel(channel: "msedge" | "chrome" | "chromium" | null): Promise<void> {
+  await invoke("browser_set_channel", { channel });
+}
+
+/** Текущий браузер, которым реально работает sidecar (после отката). */
+export async function getBrowserInfo(): Promise<{ browser: string; visible: boolean } | null> {
+  try {
+    const result = await invoke<{ ok: boolean; browser: string; visible: boolean }>("browser_call", {
+      method: "info",
+      params: null,
+      timeoutMs: 5000,
+    });
+    return result.ok ? { browser: result.browser, visible: result.visible } : null;
+  } catch {
+    return null;
+  }
+}

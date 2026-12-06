@@ -37,6 +37,8 @@ pub struct Browser {
     running: Arc<Mutex<Option<Running>>>,
     pending: Pending,
     next_id: AtomicU64,
+    /// Выбранный пользователем браузер: None = авто (Edge → Chrome → Chromium).
+    channel: Arc<Mutex<Option<String>>>,
 }
 
 /// Скрипт sidecar: рядом с ресурсами установленного приложения или в папке проекта (при разработке).
@@ -76,10 +78,15 @@ fn ensure_started(app: &AppHandle, state: &Browser) -> Result<(), String> {
         .map_err(|_| "internal")?
         .join("browser-profile");
 
+    let channel = state.channel.lock().ok().and_then(|g| g.clone());
     let mut command = Command::new("node");
     command
         .arg(&script)
-        .env("ORPHEUS_BROWSER_PROFILE", &profile)
+        .env("ORPHEUS_BROWSER_PROFILE", &profile);
+    if let Some(ch) = channel {
+        command.env("ORPHEUS_BROWSER_CHANNEL", ch);
+    }
+    command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -201,6 +208,24 @@ pub fn browser_stop(state: State<'_, Browser>) -> Result<(), String> {
     if let Ok(mut guard) = state.running.lock() {
         if let Some(run) = guard.take() {
             drop(run.stdin); // конец потока ввода = просьба завершиться
+        }
+    }
+    fail_all_pending(&state.pending, "sidecar_exit");
+    Ok(())
+}
+
+/// Запоминает выбранный браузер и перезапускает sidecar, чтобы следующий вызов стартовал с ним.
+/// `channel`: "msedge" | "chrome" | "chromium" | null (авто).
+#[tauri::command]
+pub fn browser_set_channel(state: State<'_, Browser>, channel: Option<String>) -> Result<(), String> {
+    {
+        let mut guard = state.channel.lock().map_err(|_| "internal")?;
+        *guard = channel;
+    }
+    // Перезапуск: закрываем текущий sidecar, следующий вызов поднимет новый с новым env.
+    if let Ok(mut guard) = state.running.lock() {
+        if let Some(run) = guard.take() {
+            drop(run.stdin);
         }
     }
     fail_all_pending(&state.pending, "sidecar_exit");

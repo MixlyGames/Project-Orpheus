@@ -1,6 +1,21 @@
 /* Тема: тёмная по умолчанию, светлая включается через data-theme="light" на <html>.
    Все «белые» полупрозрачные слои завязаны на --fg-rgb: в тёмной теме это белый,
    в светлой тёмный. Так один набор правил работает в обеих темах. */
+@font-face {
+  font-family: "Unbounded";
+  src: url("./fonts/Unbounded-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Unbounded";
+  src: url("./fonts/Unbounded-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 :root {
   color-scheme: dark;
   --bg: #08080a;
@@ -18,7 +33,7 @@
   --title-c: #9d9da7;
   --selection: rgba(200, 200, 210, 0.26);
   --selection-title: rgba(200, 200, 210, 0.2);
-  --font: "Golos Text Variable", "Segoe UI Variable Text", "Segoe UI",
+  --font: "Unbounded", "Golos Text Variable", "Segoe UI Variable Text", "Segoe UI",
     system-ui, sans-serif;
   --mono: "JetBrains Mono Variable", "Cascadia Mono", Consolas, monospace;
 }

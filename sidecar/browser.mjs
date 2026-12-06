@@ -28,6 +28,14 @@ import { chromium } from "playwright-core";
 const PROFILE_DIR = process.env.ORPHEUS_BROWSER_PROFILE || path.join(process.cwd(), ".browser-profile");
 /** Порядок: системные Edge и Chrome, потом Chromium от Playwright (undefined). */
 const CHANNELS = ["msedge", "chrome", undefined];
+// Явный выбор пользователя: если задан ORPHEUS_BROWSER_CHANNEL, пробуем сначала его,
+// потом обычный порядок (на случай, если выбранного браузера нет в системе).
+const WANTED_CHANNEL = process.env.ORPHEUS_BROWSER_CHANNEL;
+// Явный выбор = только он, без отката. Если его нет в системе — честная ошибка no_browser.
+const LAUNCH_ORDER = WANTED_CHANNEL
+  ? [WANTED_CHANNEL === "chromium" ? undefined : WANTED_CHANNEL]
+  : CHANNELS;
+
 const NAV_TIMEOUT_MS = 20_000;
 const SELECTOR_TIMEOUT_MS = 8_000;
 const IDLE_CLOSE_MS = 3 * 60_000;
@@ -139,7 +147,7 @@ async function routeGuard(route, isVisible) {
 
 async function launch(wantVisible) {
   let lastError;
-  for (const channel of CHANNELS) {
+  for (const channel of LAUNCH_ORDER) {
     try {
       const created = await chromium.launchPersistentContext(PROFILE_DIR, {
         channel,

@@ -80,7 +80,7 @@
 
 /* Панель занимает всё окно: нужно, чтобы плашка «Власти» была по центру окна. */
 .model-pane {
-  flex: 1;
+  overflow-x: hidden;
 }
 
 .model-pane[hidden] {

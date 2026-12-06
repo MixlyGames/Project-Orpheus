@@ -122,14 +122,30 @@ const bing: SearchEngine = {
   name: "Bing",
   url: (q) => `https://www.bing.com/search?q=${encodeURIComponent(q)}&setlang=ru`,
   waitFor: "li.b_algo, .b_no",
-  parse: (doc) =>
-    fromHeadings(doc, {
-      heading: "li.b_algo h2",
-      container: "li.b_algo",
-      snippet: ".b_caption p, .b_lineclamp2, .b_lineclamp3, p",
-      target: bingTarget,
-      skipHost: /(^|\.)bing\.com$/,
-    }),
+  parse(doc) {
+    const out: Source[] = [];
+    const seen = new Set<string>();
+    // Основная выдача Bing: li.b_algo, внутри — h2 > a. Берём только ссылки из h2,
+    // а не любые <a> в контейнере: иначе в выдачу попадают блоки «сервисы» и реклама.
+    for (const li of Array.from(doc.querySelectorAll("li.b_algo"))) {
+      const h2 = li.querySelector("h2");
+      const a = h2?.querySelector<HTMLAnchorElement>("a");
+      if (!h2 || !a) continue;
+      const url = bingTarget(a.getAttribute("href") ?? "");
+      if (!url || seen.has(url)) continue;
+      try {
+        if (/(^|\.)bing\.com$/.test(new URL(url).hostname)) continue;
+      } catch {
+        continue;
+      }
+      const title = clean(h2.textContent).slice(0, TITLE_LEN);
+      if (title === "") continue;
+      seen.add(url);
+      const snippet = clean(li.querySelector(".b_caption p, .b_lineclamp2, .b_lineclamp3")?.textContent);
+      out.push({ title, url, snippet });
+    }
+    return out;
+  },
 };
 
 // ---------- Google ----------

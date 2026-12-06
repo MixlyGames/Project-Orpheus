@@ -691,27 +691,20 @@
                   <!-- Тулзы -->
                   <section class="model-pane" id="model-pane-tools" data-model-pane="tools" role="tabpanel" aria-labelledby="model-tab-tools" hidden>
                     <h3 class="panel-title">Тулзы</h3>
-                    <p class="row-desc model-note">Встроенные инструменты самой Орфеи. Это не то же самое, что подключаемые MCP-серверы: они появятся отдельно, в «Приложениях».</p>
+                    <p class="row-desc model-note">Инструменты для облачных провайдеров: поиск, чтение страниц, файлы. Выключенный тулз не показывается модели.</p>
+                    <div id="tools-list"></div>
+
+                    <h3 class="panel-title" style="margin-top: 24px;">Браузер</h3>
                     <div class="row">
                       <div class="row-text">
-                        <p class="row-title">Веб-поиск</p>
-                        <p class="row-desc">Сейчас работает через hands.py на сервере Орфеи.</p>
+                        <p class="row-title">Движок Playwright</p>
+                        <p class="row-desc">Каким браузером выполнять поиск и чтение страниц. «Авто» = Edge → Chrome → Chromium.</p>
+                        <p class="row-desc" id="browser-status">Проверяю…</p>
                       </div>
-                      <span class="status">Скоро</span>
-                    </div>
-                    <div class="row">
-                      <div class="row-text">
-                        <p class="row-title">Управление файлами</p>
-                        <p class="row-desc">Чтение и создание файлов в разрешённых папках.</p>
+                      <div class="select" id="browser-channel" role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
+                        <span class="select-label">Авто</span>
+                        <span class="select-chev"></span>
                       </div>
-                      <span class="status">Скоро</span>
-                    </div>
-                    <div class="row">
-                      <div class="row-text">
-                        <p class="row-title">Разрешения</p>
-                        <p class="row-desc">Что можно делать без вопроса, а что только с подтверждением.</p>
-                      </div>
-                      <span class="status">Скоро</span>
                     </div>
                   </section>
 
