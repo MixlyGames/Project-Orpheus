@@ -108,12 +108,13 @@
 
 .trace-line {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
 }
 
 .trace-q {
+  flex: 1;
   min-width: 0;
   color: var(--text);
   overflow-wrap: anywhere;
@@ -192,4 +193,28 @@
 body.no-motion .trace-dot,
 body.no-motion .trace-mark {
   animation: none;
+}
+
+.trace-kind-ico {
+  flex: none;
+  display: inline-flex;
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+
+.trace-kind-ico svg {
+  width: 100%;
+  height: 100%;
+}
+
+.trace-step[data-status="running"] .trace-kind-ico {
+  color: var(--text);
+}
+
+.trace-detail {
+  padding-left: 23px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
 }

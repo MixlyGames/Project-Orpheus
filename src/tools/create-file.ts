@@ -35,10 +35,18 @@ export const createFileTool: ToolDef = {
 
     const id = crypto.randomUUID();
     const fail = (reason: string): string => {
-      onStep?.({ id, status: "failed", query: path, sources: [], reason });
+      onStep?.({
+        id,
+        kind: "create_file",
+        status: "failed",
+        title: "Создание файла",
+        detail: path,
+        sources: [],
+        reason,
+      });
       return `Ошибка инструмента: ${reason}.`;
     };
-    onStep?.({ id, status: "running", query: path, sources: [] });
+    onStep?.({ id, kind: "create_file", status: "running", title: "Создание файла", detail: path, sources: [] });
 
     if (signal.aborted) throw new DOMException("Создание файла отменено.", "AbortError");
 
@@ -46,7 +54,14 @@ export const createFileTool: ToolDef = {
       const saved = await invoke<string>("create_file", { path, content, root });
       if (signal.aborted) throw new DOMException("Создание файла отменено.", "AbortError");
       log("system", "info", `Создан файл: ${saved}`);
-      onStep?.({ id, status: "done", query: saved, sources: [] });
+      onStep?.({
+        id,
+        kind: "create_file",
+        status: "done",
+        title: "Создание файла",
+        detail: saved,
+        sources: [],
+      });
       return `Файл создан: ${saved}`;
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") throw err;

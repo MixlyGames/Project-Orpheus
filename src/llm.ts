@@ -14,11 +14,18 @@ export interface Source {
   snippet: string;
 }
 
-/** Шаг ленты инструментов над ответом (пока только поиск в интернете). */
-export interface SearchStep {
+/** Инструмент, которым сделан шаг ленты. */
+export type ToolKind = "search" | "read_page" | "create_file" | "read_file" | "other";
+
+/** Шаг ленты инструментов над ответом (поиск, файлы, чтение страниц). */
+export interface ToolStep {
   id: string;
+  kind: ToolKind;
   status: "running" | "done" | "failed";
-  query: string;
+  /** Заголовок шага для человека: «Поиск в интернете», «Создание файла», «Чтение файла». */
+  title: string;
+  /** Строка деталей: запрос, путь файла, размер. */
+  detail?: string;
   sources: Source[];
   /** Короткая причина неудачи, понятная человеку. */
   reason?: string;
@@ -29,9 +36,9 @@ export interface ChatMessage {
   content: string;
   /** Приложенные файлы (картинки, текст). Содержимое есть только в текущем запуске. */
   attachments?: Attachment[];
-  /** Шаги поиска, которые Орфея сделала перед ответом. */
-  trace?: SearchStep[];
-  /** Сколько миллисекунд в сумме заняли поиски. */
+  /** Шаги инструментов, которые модель сделала перед ответом. */
+  trace?: ToolStep[];
+  /** Сколько миллисекунд в сумме заняли инструменты. */
   traceMs?: number;
 }
 
@@ -39,12 +46,12 @@ export interface LLMProvider {
   readonly name: string;
   /**
    * Потоково отдаёт куски ответа. При abort бросает DOMException("AbortError").
-   * onStep получает шаги инструментов (поиск), если провайдер умеет их показывать.
+   * onStep получает шаги инструментов, если провайдер умеет их показывать.
    */
   stream(
     messages: ChatMessage[],
     signal: AbortSignal,
-    onStep?: (step: SearchStep) => void,
+    onStep?: (step: ToolStep) => void,
   ): AsyncGenerator<string, void, void>;
 }
 
@@ -71,25 +78,31 @@ function parseSources(value: unknown): Source[] {
   });
 }
 
-/** live: идущий поиск остаётся «running». У сохранённых сообщений незавершённый шаг считаем неудачным. */
-export function parseStep(value: unknown, live: boolean): SearchStep | null {
+/** live: идущий шаг остаётся «running». У сохранённых сообщений незавершённый шаг считаем неудачным. */
+export function parseStep(value: unknown, live: boolean): ToolStep | null {
   if (!value || typeof value !== "object") return null;
   const o = value as Record<string, unknown>;
   if (typeof o.id !== "string") return null;
-  const status: SearchStep["status"] =
+  const kind: ToolKind =
+    o.kind === "search" || o.kind === "read_page" || o.kind === "create_file" || o.kind === "read_file"
+      ? o.kind
+      : "other";
+  const status: ToolStep["status"] =
     o.status === "done" || o.status === "failed" ? o.status : live ? "running" : "failed";
   return {
     id: o.id,
+    kind,
     status,
-    query: typeof o.query === "string" ? o.query : "",
+    title: typeof o.title === "string" ? o.title : "",
+    detail: typeof o.detail === "string" ? o.detail : undefined,
     sources: parseSources(o.sources),
     reason: typeof o.reason === "string" ? o.reason : undefined,
   };
 }
 
-export function normalizeTrace(value: unknown): SearchStep[] {
+export function normalizeTrace(value: unknown): ToolStep[] {
   if (!Array.isArray(value)) return [];
-  return value.flatMap((v): SearchStep[] => {
+  return value.flatMap((v): ToolStep[] => {
     const step = parseStep(v, false);
     return step ? [step] : [];
   });
@@ -190,7 +203,7 @@ export const orpheaProvider: LLMProvider = {
     ws.onopen = () => {
       opened = true;
       log("orphea", "debug", "Соединение открыто, отправляю историю чата.", `Реплик: ${messages.length}`);
-      // На сервер уходит только роль и текст, без шагов поиска. Сервер Орфеи пока понимает только
+      // На сервер уходит только роль и текст, без шагов инструментов. Сервер Орфеи пока понимает только
       // текст: текстовые файлы идут внутри сообщения, а про картинки — пометка, что их не видно.
       const plain = messages.map(({ role, content, attachments }) => ({
         role,
@@ -210,7 +223,9 @@ export const orpheaProvider: LLMProvider = {
         details?: string;
         step_id?: string;
         status?: string;
-        query?: string;
+        kind?: string;
+        title?: string;
+        detail?: string;
         sources?: unknown;
         reason?: string;
       };
@@ -223,8 +238,10 @@ export const orpheaProvider: LLMProvider = {
         const step = parseStep(
           {
             id: data.step_id,
+            kind: data.kind,
             status: data.status,
-            query: data.query,
+            title: data.title,
+            detail: data.detail,
             sources: data.sources,
             reason: data.reason,
           },

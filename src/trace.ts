@@ -1,17 +1,42 @@
-// Лента шагов над ответом Орфеи: поиск в интернете (запросы, источники, неудачные попытки).
-// Всё, что пришло из результатов поиска, выводим только через textContent: это данные из сети.
+// Лента шагов над ответом: инструменты (поиск, файлы, чтение страниц, CoT).
+// Данные из сети выводим только через textContent.
 
 import "./trace.css";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { isHttpUrl, type SearchStep, type Source } from "./llm";
+import { isHttpUrl, type Source, type ToolKind, type ToolStep } from "./llm";
 import { log } from "./log";
 
 export type TraceBlock = {
   el: HTMLDetailsElement;
-  /** Перерисовывает ленту по шагам. ms: сколько суммарно заняли поиски. */
-  update: (steps: readonly SearchStep[], ms?: number) => void;
-  /** Сворачивает ленту, если пользователь сам её не раскрывал и не закрывал. */
+  update: (steps: readonly ToolStep[], ms?: number) => void;
   collapse: () => void;
+};
+
+/** SVG-иконки по типу инструмента. Инлайн, без файлов и зависимостей. */
+const ICONS: Record<ToolKind, string> = {
+  // лупа
+  search:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-3.6-3.6"/></svg>',
+  // глобус
+  read_page:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4a13 13 0 0 1 0 16M12 4a13 13 0 0 0 0 16"/></svg>',
+  // терминал
+  create_file:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>',
+  read_file:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>',
+  // мозг (CoT)
+  other:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-1 5.8A3 3 0 0 0 8 18a3 3 0 0 0 4 0V4.5A2.5 2.5 0 0 0 9 4z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 1 5.8A3 3 0 0 1 16 18a3 3 0 0 1-4 0"/></svg>',
+};
+
+/** Подпись по типу инструмента. */
+const LABELS: Record<ToolKind, string> = {
+  search: "Поиск в интернете",
+  read_page: "Чтение страницы",
+  create_file: "Терминал",
+  read_file: "Терминал",
+  other: "Размышление",
 };
 
 function plural(n: number, one: string, few: string, many: string): string {
@@ -30,7 +55,6 @@ function domainOf(url: string): string {
   }
 }
 
-/** Иконка сайта. Пока она не загрузилась (или не нашлась), показываем первую букву домена. */
 function makeIcon(domain: string): HTMLElement {
   const box = document.createElement("span");
   box.className = "trace-ico";
@@ -52,13 +76,16 @@ function openSource(url: string): void {
   });
 }
 
-function summaryText(steps: readonly SearchStep[], running: boolean, ms?: number): string {
-  if (running) return "Ищу в интернете…";
+function summaryText(steps: readonly ToolStep[], running: boolean, ms?: number): string {
+  const kinds = new Set(steps.map((s) => s.kind));
+  const label = kinds.size === 1 ? LABELS[[...kinds][0]] : "Инструменты";
+  if (running) return `${label}…`;
   const ok = steps.filter((s) => s.status === "done");
-  if (ok.length === 0) return "Поиск не удался";
+  if (ok.length === 0) return `${label}: не удалось`;
   const n = ok.reduce((sum, s) => sum + s.sources.length, 0);
-  let text = `Поиск в интернете · ${n} ${plural(n, "источник", "источника", "источников")}`;
-  if (steps.length > 1) text += ` · попыток: ${steps.length}`;
+  let text = label;
+  if (n > 0) text += ` · ${n} ${plural(n, "источник", "источника", "источников")}`;
+  if (steps.length > 1) text += ` · шагов: ${steps.length}`;
   if (ms && ms >= 500) text += ` · ${(ms / 1000).toFixed(1)} с`;
   return text;
 }
@@ -67,6 +94,14 @@ function span(className: string, text = ""): HTMLSpanElement {
   const el = document.createElement("span");
   el.className = className;
   if (text) el.textContent = text;
+  return el;
+}
+
+/** SVG-иконка в span, чтобы красилась currentColor. */
+function kindIcon(kind: ToolKind): HTMLElement {
+  const el = document.createElement("span");
+  el.className = "trace-kind-ico";
+  el.innerHTML = ICONS[kind];
   return el;
 }
 
@@ -88,24 +123,31 @@ function buildSource(src: Source): HTMLElement {
   return btn;
 }
 
-function buildStep(step: SearchStep): HTMLElement {
+function buildStep(step: ToolStep): HTMLElement {
   const el = document.createElement("div");
   el.className = "trace-step";
   el.dataset.status = step.status;
 
   let state: string;
-  if (step.status === "running") state = "Идёт поиск…";
-  else if (step.status === "failed") state = step.reason || "Не удалось найти";
-  else state = `${step.sources.length} ${plural(step.sources.length, "источник", "источника", "источников")}`;
+  if (step.status === "running") state = "Выполняется…";
+  else if (step.status === "failed") state = step.reason || "Не удалось";
+  else state = "Готово";
 
   const line = document.createElement("div");
   line.className = "trace-line";
-  line.append(span("trace-q", step.query ? `Ищу: «${step.query}»` : "Вызов инструмента"), span("trace-state", state));
+  line.append(
+    kindIcon(step.kind),
+    span("trace-q", step.title || LABELS[step.kind]),
+    span("trace-state", state),
+  );
 
   const main = document.createElement("div");
   main.className = "trace-main";
   main.append(line);
-  if (step.status === "done") step.sources.forEach((src) => main.append(buildSource(src)));
+  if (step.detail) main.append(span("trace-detail", step.detail));
+  if (step.status === "done" && step.sources.length > 0) {
+    step.sources.forEach((src) => main.append(buildSource(src)));
+  }
 
   el.append(span("trace-mark"), main);
   return el;
@@ -117,7 +159,6 @@ export function createTraceBlock(): TraceBlock {
   el.hidden = true;
   el.open = true;
 
-  // Если пользователь сам раскрыл или закрыл ленту, автоматически её больше не трогаем.
   let touched = false;
   el.addEventListener("click", (e) => {
     if ((e.target as HTMLElement).closest("summary")) touched = true;

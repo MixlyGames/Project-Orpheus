@@ -5,10 +5,14 @@
 // поэтому в ответе он явно помечен как данные.
 
 import { BrowserError, describeBrowserError, fetchText } from "../browser/client";
+import type { ToolKind } from "../llm";
 import type { ToolDef } from "./types";
 
 const PAGE_LEN = 6000; // сколько текста страницы отдавать модели
 const UI_SNIPPET_LEN = 300;
+
+const KIND: ToolKind = "read_page";
+const TITLE = "Чтение страницы";
 
 function hostLabel(url: string): string {
   try {
@@ -38,25 +42,27 @@ export const readPageTool: ToolDef = {
 
     const id = crypto.randomUUID();
     const label = hostLabel(url);
-    onStep?.({ id, status: "running", query: label, sources: [] });
+    onStep?.({ id, kind: KIND, status: "running", title: TITLE, detail: label, sources: [] });
 
     try {
       const page = await fetchText(url, {
         maxChars: PAGE_LEN,
         signal,
         onCaptcha: (state) => {
-          const query = state === "waiting" ? "Нужна капча: реши её в окне браузера" : label;
-          onStep?.({ id, status: "running", query, sources: [] });
+          const detail = state === "waiting" ? "Нужна капча: реши её в окне браузера" : label;
+          onStep?.({ id, kind: KIND, status: "running", title: TITLE, detail, sources: [] });
         },
       });
       if (page.text.trim() === "") {
-        onStep?.({ id, status: "failed", query: label, sources: [], reason: "на странице нет текста" });
+        onStep?.({ id, kind: KIND, status: "failed", title: TITLE, detail: label, sources: [], reason: "на странице нет текста" });
         return "Ошибка инструмента: на странице нет текста.";
       }
       onStep?.({
         id,
+        kind: KIND,
         status: "done",
-        query: label,
+        title: TITLE,
+        detail: label,
         sources: [{ title: page.title || label, url: page.url, snippet: page.text.slice(0, UI_SNIPPET_LEN) }],
       });
       return (
@@ -66,7 +72,7 @@ export const readPageTool: ToolDef = {
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") throw err;
       const reason = err instanceof BrowserError ? describeBrowserError(err.code) : "страница недоступна";
-      onStep?.({ id, status: "failed", query: label, sources: [], reason });
+      onStep?.({ id, kind: KIND, status: "failed", title: TITLE, detail: label, sources: [], reason });
       return `Ошибка инструмента: ${reason}.`;
     }
   },

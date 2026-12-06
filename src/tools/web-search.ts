@@ -9,7 +9,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { BrowserError, describeBrowserError, fetchHtml, isBrowserUnavailable } from "../browser/client";
-import type { Source } from "../llm";
+import type { Source, ToolKind } from "../llm";
 import { log } from "../log";
 import { FALLBACK_ENGINE, enabledEngines, parseEngineHtml, type SearchEngine } from "./search-engines";
 import type { ToolDef } from "./types";
@@ -20,6 +20,9 @@ const TOTAL_LEN = 2500; // общий потолок текста для мод�
 const UI_SNIPPET_LEN = 300;
 
 const BLOCKED = /anomaly|captcha|unusual traffic|bots use duckduckgo/i;
+
+const KIND: ToolKind = "search";
+const TITLE = "Поиск в интернете";
 
 const isAbort = (err: unknown): boolean => err instanceof DOMException && err.name === "AbortError";
 
@@ -108,10 +111,10 @@ export const webSearchTool: ToolDef = {
 
     const id = crypto.randomUUID();
     const fail = (reason: string): string => {
-      onStep?.({ id, status: "failed", query, sources: [], reason });
+      onStep?.({ id, kind: KIND, status: "failed", title: TITLE, detail: query, sources: [], reason });
       return `Ошибка инструмента: ${reason}.`;
     };
-    onStep?.({ id, status: "running", query, sources: [] });
+    onStep?.({ id, kind: KIND, status: "running", title: TITLE, detail: query, sources: [] });
 
     let engineName: string;
     let results: Source[];
@@ -119,11 +122,11 @@ export const webSearchTool: ToolDef = {
       const outcome = await searchWithBrowser(query, signal, (engine) => {
         // Пока человек решает капчу, в ленте вместо запроса видна подсказка.
         const shown = engine ? `Нужна капча (${engine.name}): реши её в окне браузера` : query;
-        onStep?.({ id, status: "running", query: shown, sources: [] });
+        onStep?.({ id, kind: KIND, status: "running", title: TITLE, detail: shown, sources: [] });
       });
       if (outcome.kind === "blocked") return fail(outcome.reason);
       if (outcome.kind === "none") {
-        onStep?.({ id, status: "done", query, sources: [] });
+        onStep?.({ id, kind: KIND, status: "done", title: TITLE, detail: query, sources: [] });
         return "Ничего не найдено. Скажи об этом честно, не выдумывай.";
       }
       engineName = outcome.engine.name;
@@ -146,7 +149,8 @@ export const webSearchTool: ToolDef = {
       if (results.length === 0) {
         return BLOCKED.test(html)
           ? fail("DuckDuckGo просит капчу, поиск временно недоступен")
-          : (onStep?.({ id, status: "done", query, sources: [] }), "Ничего не найдено. Скажи об этом честно, не выдумывай.");
+          : (onStep?.({ id, kind: KIND, status: "done", title: TITLE, detail: query, sources: [] }),
+            "Ничего не найдено. Скажи об этом честно, не выдумывай.");
       }
     }
     if (signal.aborted) throw new DOMException("Поиск отменён.", "AbortError");
@@ -166,7 +170,7 @@ export const webSearchTool: ToolDef = {
     if (lines.length === 0) return fail("в выдаче не нашлось текста");
 
     log("system", "info", `Поиск: ответил ${engineName}, источников ${sources.length}.`);
-    onStep?.({ id, status: "done", query, sources });
+    onStep?.({ id, kind: KIND, status: "done", title: TITLE, detail: query, sources });
     return `Результаты поиска по «${query}» (${engineName}):\n${lines.join("\n")}`;
   },
 };

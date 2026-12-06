@@ -30,10 +30,18 @@ export const readFileTool: ToolDef = {
 
     const id = crypto.randomUUID();
     const fail = (reason: string): string => {
-      onStep?.({ id, status: "failed", query: path, sources: [], reason });
+      onStep?.({
+        id,
+        kind: "read_file",
+        status: "failed",
+        title: "Чтение файла",
+        detail: path,
+        sources: [],
+        reason,
+      });
       return `Ошибка инструмента: ${reason}.`;
     };
-    onStep?.({ id, status: "running", query: path, sources: [] });
+    onStep?.({ id, kind: "read_file", status: "running", title: "Чтение файла", detail: path, sources: [] });
 
     if (signal.aborted) throw new DOMException("Чтение файла отменено.", "AbortError");
 
@@ -44,7 +52,14 @@ export const readFileTool: ToolDef = {
         return fail(`файл слишком большой: ${text.length} байт`);
       }
       log("system", "info", `Прочитан файл: ${path}`);
-      onStep?.({ id, status: "done", query: path, sources: [] });
+      onStep?.({
+        id,
+        kind: "read_file",
+        status: "done",
+        title: "Чтение файла",
+        detail: path,
+        sources: [],
+      });
       return `Содержимое ${path}:\n${text}`;
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") throw err;
