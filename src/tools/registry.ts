@@ -4,8 +4,10 @@
 import type { ToolContext, ToolDef } from "./types";
 import { readPageTool } from "./read-page";
 import { webSearchTool } from "./web-search";
+import { createFileTool } from "./create-file";
+import { readFileTool } from "./read-file";
 
-const ALL: ToolDef[] = [webSearchTool, readPageTool];
+const ALL: ToolDef[] = [webSearchTool, readPageTool, createFileTool, readFileTool];
 
 // Храним только отключённые: новый инструмент по умолчанию включён.
 const DISABLED_KEY = "orpheus.tools.disabled";

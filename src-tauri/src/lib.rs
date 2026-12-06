@@ -4,6 +4,7 @@ mod browser;
 mod platforms;
 mod seat;
 mod web;
+mod fs_tools;
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
@@ -64,7 +65,9 @@ pub fn run() {
             seat::imp::clip_cursor,
             web::web_search_html,
             browser::browser_call,
-            browser::browser_stop
+            browser::browser_stop,
+            fs_tools::create_file,
+            fs_tools::read_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
