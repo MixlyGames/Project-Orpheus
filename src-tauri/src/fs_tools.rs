@@ -1,6 +1,7 @@
-//! Файловые инструменты для облачных провайдеров: create_file и read_file.
+//! Файловые инструменты для облачных провайдеров: create_file, read_file, list_files.
 //!
-//! Работать можно только в «человеческих» папках: Рабочий стол, Документы\Orpheus, Загрузки.
+//! Чтение и просмотр — весь профиль пользователя (C:\Users\<user>), кроме AppData и скрытых.
+//! Запись — только в «рабочие» папки: Рабочий стол, Документы\Orpheus, Загрузки.
 //! Системные папки (Windows, Program Files, AppData) и скрытые (.ssh, .git и т.п.) запрещены.
 //! Абсолютные пути и «..» отбиваются. Перезаписи нет: если файл уже есть — ошибка.
 
@@ -10,8 +11,8 @@ use tauri::Manager;
 const MAX_CONTENT_BYTES: usize = 256 * 1024;
 const MAX_READ_BYTES: usize = 256 * 1024;
 
-/// Корни, внутри которых разрешено создавать и читать файлы.
-fn allowed_roots(app: &tauri::AppHandle) -> Result<Vec<PathBuf>, String> {
+/// Корни для записи: только рабочие папки, чтобы модель не сыпала файлы по всему профилю.
+fn write_roots(app: &tauri::AppHandle) -> Result<Vec<PathBuf>, String> {
     let p = app.path();
     let mut out = Vec::new();
     if let Ok(d) = p.desktop_dir() {
@@ -29,6 +30,15 @@ fn allowed_roots(app: &tauri::AppHandle) -> Result<Vec<PathBuf>, String> {
     Ok(out)
 }
 
+/// Корень для чтения и просмотра: профиль пользователя. AppData и скрытые отбивает is_forbidden.
+fn read_home(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let home = app.path().home_dir().map_err(|e| format!("нет домашней папки: {e}"))?;
+    if !home.is_dir() {
+        return Err(format!("профиль не найден: {}", home.display()));
+    }
+    Ok(home)
+}
+
 /// Системные и скрытые папки: сюда нельзя, даже если они вдруг попали в корни.
 fn is_forbidden(full: &Path) -> bool {
     let s = full.to_string_lossy().to_lowercase();
@@ -38,7 +48,7 @@ fn is_forbidden(full: &Path) -> bool {
     if s.contains("\\program files\\") || s.contains("\\program files (x86)\\") {
         return true;
     }
-    if s.contains("\\appdata\\") {
+    if s.contains("\\appdata\\") || s.ends_with("\\appdata") {
         return true;
     }
     for comp in full.components() {
@@ -77,8 +87,8 @@ fn safe_relative(path: &str) -> Result<PathBuf, String> {
     Ok(out)
 }
 
-/// Выбирает корень по имени (Desktop / Orpheus / Downloads). Без имени — первый доступный.
-fn pick_root(roots: &[PathBuf], root: Option<&str>) -> Result<PathBuf, String> {
+/// Для записи: выбирает корень по имени (Desktop / Orpheus / Downloads). Без имени — первый доступный.
+fn pick_write_root(roots: &[PathBuf], root: Option<&str>) -> Result<PathBuf, String> {
     match root {
         None | Some("") => Ok(roots[0].clone()),
         Some(name) => roots
@@ -91,6 +101,19 @@ fn pick_root(roots: &[PathBuf], root: Option<&str>) -> Result<PathBuf, String> {
             })
             .cloned()
             .ok_or_else(|| format!("неизвестная папка: {name}")),
+    }
+}
+
+/// Для чтения: `root` — подпапка внутри профиля (Desktop, Documents, Downloads…), без слэшей и «..».
+fn pick_read_root(home: &Path, root: Option<&str>) -> Result<PathBuf, String> {
+    match root {
+        None | Some("") => Ok(home.to_path_buf()),
+        Some(name) => {
+            if name.contains('/') || name.contains('\\') || name.contains("..") {
+                return Err(format!("недопустимое имя папки: {name}"));
+            }
+            Ok(home.join(name))
+        }
     }
 }
 
@@ -111,12 +134,12 @@ pub async fn create_file(
     }
 
     let rel = safe_relative(&path)?;
-    let roots = allowed_roots(&app)?;
+    let roots = write_roots(&app)?;
     if roots.is_empty() {
         return Err("нет доступных папок для записи".into());
     }
 
-    let base = pick_root(&roots, root.as_deref())?;
+    let base = pick_write_root(&roots, root.as_deref())?;
     let full = base.join(&rel);
     if is_forbidden(&full) {
         return Err("эта папка запрещена".into());
@@ -140,7 +163,7 @@ pub async fn create_file(
     Ok(full.to_string_lossy().into_owned())
 }
 
-/// Читает текстовый файл из одной из разрешённых папок. Возвращает содержимое.
+/// Читает текстовый файл из профиля пользователя. Возвращает содержимое.
 #[tauri::command]
 pub async fn read_file(
     app: tauri::AppHandle,
@@ -148,12 +171,8 @@ pub async fn read_file(
     root: Option<String>,
 ) -> Result<String, String> {
     let rel = safe_relative(&path)?;
-    let roots = allowed_roots(&app)?;
-    if roots.is_empty() {
-        return Err("нет доступных папок для чтения".into());
-    }
-
-    let base = pick_root(&roots, root.as_deref())?;
+    let home = read_home(&app)?;
+    let base = pick_read_root(&home, root.as_deref())?;
     let full = base.join(&rel);
     if is_forbidden(&full) {
         return Err("эта папка запрещена".into());
@@ -182,4 +201,57 @@ pub async fn read_file(
     }
 
     String::from_utf8(bytes).map_err(|_| "файл не в UTF-8".to_string())
+}
+
+/// Элемент списка файлов: имя, размер в байтах (0 для папок), признак папки.
+#[derive(serde::Serialize)]
+pub struct FileEntry {
+    pub name: String,
+    pub size: u64,
+    pub is_dir: bool,
+}
+
+/// Показывает содержимое папки в профиле. Без рекурсии, только верхний уровень.
+#[tauri::command]
+pub async fn list_files(
+    app: tauri::AppHandle,
+    root: Option<String>,
+) -> Result<Vec<FileEntry>, String> {
+    let home = read_home(&app)?;
+    let base = pick_read_root(&home, root.as_deref())?;
+    if is_forbidden(&base) {
+        return Err("эта папка запрещена".into());
+    }
+    if !base.is_dir() {
+        return Err("это не папка".into());
+    }
+
+    let mut out = Vec::new();
+    let entries = std::fs::read_dir(&base).map_err(|e| format!("не прочитать папку: {e}"))?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = match path.file_name().and_then(|n| n.to_str()) {
+            Some(n) => n.to_string(),
+            None => continue,
+        };
+        // Скрытые файлы (начинаются с точки) не показываем.
+        if name.starts_with('.') {
+            continue;
+        }
+        let meta = match entry.metadata() {
+            Ok(m) => m,
+            Err(_) => continue,
+        };
+        let is_dir = meta.is_dir();
+        let size = if is_dir { 0 } else { meta.len() };
+        out.push(FileEntry { name, size, is_dir });
+    }
+
+    // Сначала папки, потом файлы; внутри — по имени.
+    out.sort_by(|a, b| {
+        b.is_dir
+            .cmp(&a.is_dir)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
+    Ok(out)
 }

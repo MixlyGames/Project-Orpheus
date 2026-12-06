@@ -4,7 +4,7 @@ import {
   providerFor,
   ProviderError,
   type ChatMessage,
-  type SearchStep,
+  type ToolStep,
 } from "./llm";
 import { getSettings } from "./settings";
 import { describeError, log } from "./log";
@@ -40,7 +40,6 @@ const attach = initAttachments({ chatEl, input, onChange: () => updateUi() });
 // ---------- Состояние ----------
 
 export type ChatHooks = ShellHooks;
-
 
 let hooks: ChatHooks = { getNickname: () => "", getAbout: () => "", onEditProfile: () => {} };
 let controller: AbortController | null = null;
@@ -96,7 +95,7 @@ type MessageView = {
   root: HTMLElement;
   setText: (text: string) => void;
   setStreaming: (on: boolean) => void;
-  setTrace: (steps: readonly SearchStep[], ms?: number) => void;
+  setTrace: (steps: readonly ToolStep[], ms?: number) => void;
   collapseTrace: () => void;
 };
 
@@ -113,7 +112,7 @@ function appendMessage(m: ChatMessage, animate: boolean): MessageView {
   root.className = `msg ${m.role === "user" ? "msg-user" : "msg-bot"}`;
   if (!animate) root.classList.add("no-anim");
 
-  let trace: TraceBlock | null = null; // лента шагов поиска есть только у ответов Орфеи
+  let trace: TraceBlock | null = null; // лента шагов инструментов есть только у ответов модели
 
   const bubble = document.createElement("div");
   bubble.className = "bubble";
@@ -291,9 +290,9 @@ async function send(raw: string): Promise<void> {
     `Реплик в истории, включая новую: ${history.length}`,
   );
 
-  // Шаги поиска: добавляем или обновляем по id, считаем время работы инструментов.
+  // Шаги инструментов: добавляем или обновляем по id, считаем время работы.
   const stepStarted = new Map<string, number>();
-  const onStep = (step: SearchStep): void => {
+  const onStep = (step: ToolStep): void => {
     const stick = isNearBottom();
     const trace = (reply.trace ??= []);
     const i = trace.findIndex((s) => s.id === step.id);

@@ -26,7 +26,7 @@ const GEMINI_SYSTEM =
   "- «С возвращением! Я уже успела немного соскучиться, пока ты был офлайн.» ";
 
 /** Сколько раз за один ответ модель может вызвать инструменты (как у Орфеи). */
-const MAX_TOOL_STEPS = 2;
+const MAX_TOOL_STEPS = 5;
 
 type GeminiPart = Record<string, unknown>;
 

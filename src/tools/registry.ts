@@ -6,8 +6,9 @@ import { readPageTool } from "./read-page";
 import { webSearchTool } from "./web-search";
 import { createFileTool } from "./create-file";
 import { readFileTool } from "./read-file";
+import { listFilesTool } from "./list-files";
 
-const ALL: ToolDef[] = [webSearchTool, readPageTool, createFileTool, readFileTool];
+const ALL: ToolDef[] = [webSearchTool, readPageTool, createFileTool, readFileTool, listFilesTool];
 
 // Храним только отключённые: новый инструмент по умолчанию включён.
 const DISABLED_KEY = "orpheus.tools.disabled";

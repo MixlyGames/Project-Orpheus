@@ -4,13 +4,13 @@
 //
 // Орфея (Qwen) этим слоем не пользуется: у неё свои инструменты на стороне сервера.
 
-import type { SearchStep } from "../llm";
+import type { ToolStep } from "../llm";
 
 /** Что инструмент получает при запуске. */
 export interface ToolContext {
   signal: AbortSignal;
-  /** Показать шаг в ленте над ответом (сейчас это шаги поиска). Можно вызывать много раз с одним id. */
-  onStep?: (step: SearchStep) => void;
+  /** Показать шаг в ленте над ответом (поиск, файлы, чтение страниц). Можно вызывать много раз с одним id. */
+  onStep?: (step: ToolStep) => void;
 }
 
 export interface ToolParam {
