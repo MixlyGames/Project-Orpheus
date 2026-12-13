@@ -5,6 +5,7 @@ mod platforms;
 mod seat;
 mod web;
 mod fs_tools;
+mod gigachat;
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
@@ -48,6 +49,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(browser::Browser::default())
+        .manage(gigachat::GigaRequests::default())
         .on_window_event(|window, event| {
             // Пет Орфеи живёт в отдельном окне поверх остальных. Если закрыли главное окно, завершаем
             // приложение целиком, иначе пет остался бы на экране без интерфейса.
@@ -59,6 +61,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             greet,
+            gigachat::gigachat_start,
+            gigachat::gigachat_abort,
             pet_set,
             platforms::list_ledges,
             seat::imp::seat_watch,

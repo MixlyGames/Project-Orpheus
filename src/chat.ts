@@ -121,7 +121,10 @@ function appendMessage(m: ChatMessage, animate: boolean): MessageView {
 
   if (m.role === "user") {
     const files = attachmentsView(m.attachments);
-    if (files) root.append(files);
+    if (files) {
+      root.classList.add("has-attachments"); // вложения над пузырём, а не в ряд с ним (chat.css)
+      root.append(files);
+    }
     if (m.content || !files) root.append(bubble); // только файлы без текста: пустой пузырь не нужен
   } else {
     const ava = document.createElement("span");
@@ -280,7 +283,24 @@ async function send(raw: string): Promise<void> {
   controller = ctrl;
   updateUi();
 
-  const history = chat.messages.slice(0, -1);
+  // Тексты прошлых ошибок модели не отправляем: это не её реплики.
+  const ERROR_MARK = "⚠️ Ошибка: ";
+  const history = chat.messages
+    .slice(0, -1)
+    .map((m) => (m.role === "assistant" ? { ...m, content: m.content.split(ERROR_MARK)[0].trim() } : m))
+    .filter((m) => m.role !== "assistant" || m.content !== "");
+
+  // Сторож зависшего ответа, чтобы чат не застревал навсегда. Пока работает инструмент, не считаем.
+  let idleTimer = 0;
+  let timedOut = false;
+  const armIdle = (): void => {
+    window.clearTimeout(idleTimer);
+    if (stepStarted.size > 0) return;
+    idleTimer = window.setTimeout(() => {
+      timedOut = true;
+      ctrl.abort();
+    }, 120_000);
+  };
   const provider = providerFor(getSettings().provider);
   const startedAt = performance.now();
   log(
@@ -301,14 +321,20 @@ async function send(raw: string): Promise<void> {
 
     const now = performance.now();
     if (step.status === "running") stepStarted.set(step.id, now);
-    else reply.traceMs = (reply.traceMs ?? 0) + (now - (stepStarted.get(step.id) ?? now));
+    else {
+      reply.traceMs = (reply.traceMs ?? 0) + (now - (stepStarted.get(step.id) ?? now));
+      stepStarted.delete(step.id);
+    }
+    armIdle();
 
     bot.setTrace(trace, reply.traceMs);
     if (stick) scrollToBottom();
   };
 
   try {
+    armIdle();
     for await (const chunk of provider.stream(history, ctrl.signal, onStep)) {
+      armIdle();
       const stick = isNearBottom();
       if (!reply.content) bot.collapseTrace(); // ответ пошёл: ленту сворачиваем
       reply.content += chunk;
@@ -319,16 +345,22 @@ async function send(raw: string): Promise<void> {
     log("chat", "info", `Ответ получен: ${reply.content.length} симв. за ${seconds} с.`);
   } catch (err) {
     const aborted = err instanceof DOMException && err.name === "AbortError";
-    if (aborted) {
+    if (aborted && !timedOut) {
       log("chat", "info", "Ответ остановлен пользователем.");
     } else {
       console.warn("Orpheus: ошибка провайдера", err);
-      const reason = err instanceof ProviderError ? err.message : "Не удалось получить ответ.";
+      const reason = timedOut
+        ? "Модель слишком долго не отвечает. Проверь интернет и попробуй ещё раз."
+        : err instanceof ProviderError
+          ? err.message
+          : "Не удалось получить ответ.";
       log("chat", "error", reason, describeError(err));
-      reply.content = reply.content || reason;
+      // Ошибку видно и после частичного ответа.
+      reply.content += `${reply.content ? "\n\n" : ""}${ERROR_MARK}${reason}`;
       bot.setText(reply.content);
     }
   } finally {
+    window.clearTimeout(idleTimer);
     controller = null;
     bot.setStreaming(false);
     if (!reply.content) {

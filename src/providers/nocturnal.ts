@@ -1,16 +1,18 @@
-// Nocturnal Protocol — универсальный провайдер для всех OpenAI-совместимых API (ChatGPT/OpenAI,
-// OpenRouter, DeepSeek, Groq, локальный Ollama и т.д.). Все они говорят по одному протоколу
-// Chat Completions со стримингом через SSE, отличаются лишь адресом, ключом и именем модели.
+// Nocturnal Protocol — универсальный провайдер: OpenAI-совместимые API (ChatGPT/OpenAI, OpenRouter,
+// DeepSeek, Groq, Ollama и т.д.) плюс серверы с OAuth2-авторизацией (GigaChat). Все они отвечают
+// по протоколу Chat Completions со стримингом через SSE; разница лишь в адресе, ключе и модели.
+// Для OAuth2 вместо статического ключа провайдер получает access token (client credentials).
 //
 // Провайдер умеет потоковый ответ и вызов инструментов (function calling) в формате OpenAI:
 // инструменты берутся из общего реестра (src/tools), здесь про них ничего не известно — провайдер
 // лишь переводит их описания в JSON Schema и возвращает модели результаты.
 
-import { loadNocturnalConfig } from "../llm-config";
+import { loadNocturnalConfig, type NocturnalConfig } from "../llm-config";
 import { ProviderError, type ChatMessage, type LLMProvider } from "../llm";
 import { missingImagesNote, textAttachmentsBlock } from "../attachments";
 import { log } from "../log";
 import { enabledTools, runTool } from "../tools/registry";
+import { gigaFetch, isGigaChatUrl } from "./gigachat";
 import type { ToolDef } from "../tools/types";
 
 /**
@@ -60,7 +62,12 @@ interface OpenAIDeltaToolCall {
 }
 
 interface OpenAIChunk {
-  choices?: { delta?: { content?: string | null; tool_calls?: OpenAIDeltaToolCall[] }; finish_reason?: string | null }[];
+  choices?: { delta?: {
+      content?: string | null;
+      tool_calls?: OpenAIDeltaToolCall[];
+      function_call?: { name: string; arguments?: unknown };
+      functions_state_id?: string;
+    }; finish_reason?: string | null }[];
 }
 
 /** Итог одного запроса к модели: какие инструменты она просила вызвать и почему замолчала. */
@@ -83,8 +90,8 @@ interface AccCall {
 async function nocturnalError(res: Response): Promise<ProviderError> {
   let message = "";
   try {
-    const body = (await res.json()) as { error?: { message?: string } };
-    message = body.error?.message ?? "";
+    const body = (await res.json()) as { message?: string; error?: { message?: string } };
+    message = body.error?.message ?? body.message ?? "";
   } catch {
     // Тело не JSON: остаётся только код ответа.
   }
@@ -101,7 +108,7 @@ async function nocturnalError(res: Response): Promise<ProviderError> {
 async function nocturnalFetch(url: string, init: RequestInit, apiKey: string): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await (isGigaChatUrl(url) ? gigaFetch : fetch)(url, {
       ...init,
       headers: { ...init.headers, ...(apiKey !== "" ? { Authorization: `Bearer ${apiKey}` } : {}) },
     });
@@ -110,27 +117,91 @@ async function nocturnalFetch(url: string, init: RequestInit, apiKey: string): P
     log("system", "warn", "Запрос к Nocturnal не дошёл.", String(err));
     throw new ProviderError("Не удалось связаться с сервером Nocturnal: нет интернета или неверный адрес.");
   }
-  if (!res.ok) throw await nocturnalError(res);
+  if (!res.ok) throw Object.assign(await nocturnalError(res), { status: res.status });
   return res;
+}
+
+// ---------- OAuth2 (GigaChat и подобные) ----------
+
+/** Кэш токена доступа в памяти: живёт ~30 минут, при истечении запрашивается заново. */
+let tokenCache: { token: string; expiresAt: number; key: string } | null = null;
+
+/** Scope для GigaChat. Для другого OAuth2-сервера при необходимости вынести в настройки. */
+const OAUTH_SCOPE = "GIGACHAT_API_PERS";
+
+/** Запрашивает access token по схеме client credentials (Basic-авторизация авторизационным ключом). */
+async function fetchAccessToken(
+  url: string,
+  oauthKey: string,
+  signal?: AbortSignal,
+): Promise<{ token: string; expiresAt: number }> {
+  let res: Response;
+  try {
+    res = await (isGigaChatUrl(url) ? gigaFetch : fetch)(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${oauthKey}`,
+        RqUID: crypto.randomUUID(),
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: `scope=${OAUTH_SCOPE}`,
+      signal,
+    });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    log("system", "warn", "Не удалось получить токен OAuth.", String(err));
+    throw new ProviderError("Не удалось получить токен доступа: проверь адрес OAuth-сервера (возможна блокировка CORS — тогда нужен прокси).");
+  }
+  if (!res.ok) {
+    let message = "";
+    try {
+      const body = (await res.json()) as { error?: string; error_description?: string };
+      message = body.error_description ?? body.error ?? "";
+    } catch {
+      // Тело не JSON.
+    }
+    log("system", "warn", `OAuth-сервер вернул ошибку ${res.status}.`, message);
+    throw new ProviderError(`OAuth-сервер отклонил запрос (${res.status})${message ? `: ${message}` : ""}. Проверь авторизационный ключ.`);
+  }
+  const body = (await res.json()) as { access_token?: string; expires_at?: number };
+  if (typeof body.access_token !== "string" || body.access_token === "") {
+    throw new ProviderError("OAuth-сервер не вернул токен доступа.");
+  }
+  let expiresAt = Date.now() + 30 * 60 * 1000;
+  if (typeof body.expires_at === "number" && Number.isFinite(body.expires_at)) {
+    expiresAt = body.expires_at < 1e12 ? body.expires_at * 1000 : body.expires_at;
+  }
+  return { token: body.access_token, expiresAt };
+}
+
+/** Возвращает строку для заголовка Authorization: статический ключ или полученный access token. */
+async function resolveBearer(cfg: NocturnalConfig, signal?: AbortSignal): Promise<string> {
+  if (cfg.oauthKey === "") return cfg.apiKey;
+  const now = Date.now();
+  const key = `${cfg.oauthUrl} ${cfg.oauthKey}`;
+  if (tokenCache && tokenCache.key === key && tokenCache.expiresAt > now + 60_000) return tokenCache.token;
+  tokenCache = { ...(await fetchAccessToken(cfg.oauthUrl, cfg.oauthKey, signal)), key };
+  return tokenCache.token;
 }
 
 /** Один крошечный запрос к выбранной модели: так видно, что адрес, ключ и модель в порядке. Съедает один запрос из лимита. */
 export async function pingNocturnal(signal?: AbortSignal): Promise<void> {
-  const { baseUrl, apiKey, model } = loadNocturnalConfig();
-  const base = baseUrl.replace(/\/+$/, "");
+  const cfg = loadNocturnalConfig();
+  const base = cfg.baseUrl.replace(/\/+$/, "");
+  const bearer = await resolveBearer(cfg, signal);
   await nocturnalFetch(
     `${base}/chat/completions`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model,
+        model: cfg.model,
         messages: [{ role: "user", content: "Ответь одним словом: привет" }],
         stream: false,
       }),
       signal,
     },
-    apiKey,
+    bearer,
   );
 }
 
@@ -212,6 +283,17 @@ function absorbEvent(event: string, st: RoundResult, acc: Map<number, AccCall>):
     if (choice.finish_reason) st.finish = st.finish || choice.finish_reason;
     const delta = choice.delta;
     if (!delta) continue;
+    // GigaChat: вызов приходит целиком, аргументы объектом. functions_state_id храним как id вызова.
+    if (delta.function_call) {
+      acc.set(0, {
+        id: delta.functions_state_id ?? crypto.randomUUID(),
+        name: delta.function_call.name,
+        args: JSON.stringify(delta.function_call.arguments ?? {}),
+      });
+    } else if (delta.functions_state_id) {
+      const cur = acc.get(0);
+      if (cur) cur.id = delta.functions_state_id;
+    }
     if (typeof delta.content === "string" && delta.content !== "") {
       text += delta.content;
       st.got = true;
@@ -245,11 +327,29 @@ async function* nocturnalRound(
     body.tool_choice = allowCalls ? "auto" : "none";
   }
 
-  const res = await nocturnalFetch(
-    `${base}/chat/completions`,
-    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal },
-    apiKey,
-  );
+  const request = (bearer: string) =>
+    nocturnalFetch(
+      `${base}/chat/completions`,
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal },
+      bearer,
+    );
+  let res: Response;
+  try {
+    res = await request(apiKey);
+  } catch (err) {
+    const status = (err as { status?: number }).status;
+    const cfg = loadNocturnalConfig();
+    if (status === 401 && cfg.oauthKey !== "") {
+      tokenCache = null; // токен отозван или протух раньше срока: берём новый и повторяем один раз
+      res = await request(await resolveBearer(cfg, signal));
+    } else if ((status === 400 || status === 422) && tools.length > 0 && !messages.some((m) => m.role === "tool")) {
+      // Многие модели не умеют инструменты: пусть чат работает хотя бы без них.
+      log("system", "warn", "Сервер не принял запрос с инструментами, повторяю без них.", model);
+      delete body.tools;
+      delete body.tool_choice;
+      res = await request(apiKey);
+    } else throw err;
+  }
   if (!res.body) throw new ProviderError("Nocturnal прислал пустой ответ.");
 
   const st: RoundResult = { calls: [], got: false, finish: "" };
@@ -296,13 +396,16 @@ export const nocturnalProvider: LLMProvider = {
   name: "Nocturnal",
 
   async *stream(messages, signal, onStep) {
-    const { baseUrl, apiKey, model } = loadNocturnalConfig();
-    if (apiKey === "" && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?/i.test(baseUrl)) {
+    const cfg = loadNocturnalConfig();
+    const base = cfg.baseUrl.replace(/\/+$/, "");
+    const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?/i.test(cfg.baseUrl);
+    if (cfg.apiKey === "" && cfg.oauthKey === "" && !local) {
       throw new ProviderError(
-        "Не указан API-ключ Nocturnal. Добавь его в разделе «Модель» → «Провайдер» (для локальных серверов ключ не нужен).",
+        "Не указан ключ Nocturnal. Добавь API-ключ или авторизационный ключ OAuth в разделе «Модель» → «Провайдер» (для локальных серверов ключ не нужен).",
       );
     }
-    const base = baseUrl.replace(/\/+$/, "");
+    const bearer = await resolveBearer(cfg, signal);
+    const model = cfg.model;
     const msgs = toOpenAIMessages(messages);
     if (msgs.length <= 1) throw new ProviderError("Нечего отправлять: нет сообщения от пользователя.");
 
@@ -314,7 +417,7 @@ export const nocturnalProvider: LLMProvider = {
     // Цикл: модель отвечает или просит инструменты; результаты возвращаем ей, пока она не ответит текстом.
     for (;;) {
       const allowCalls = tools.length > 0 && steps < MAX_TOOL_STEPS;
-      const round = yield* nocturnalRound(base, apiKey, model, msgs, tools, allowCalls, signal);
+      const round = yield* nocturnalRound(base, bearer, model, msgs, tools, allowCalls, signal);
       answered = answered || round.got;
       finish = round.finish || finish;
       if (round.calls.length === 0 || !allowCalls) break;

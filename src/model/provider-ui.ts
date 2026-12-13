@@ -14,7 +14,7 @@ const PROVIDERS: (DropdownOption & { id: ProviderKind })[] = [
   { id: "fake", label: "Заглушка", sub: "Без сервера, для проверки интерфейса" },
   { id: "orphea", label: "Орфея", sub: "Свой сервер на этом компьютере (localhost)" },
   { id: "gemini", label: "Gemini", sub: "Google, работает по бесплатному ключу" },
-  { id: "nocturnal", label: "Nocturnal", sub: "ChatGPT и любой OpenAI-совместимый сервер" },
+  { id: "nocturnal", label: "Nocturnal Protocol", sub: "ChatGPT и любой OpenAI-совместимый сервер" },
 ];
 
 export function initProviderSelects(): void {

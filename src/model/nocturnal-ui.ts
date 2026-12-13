@@ -24,6 +24,8 @@ export function initNocturnalSettings(root: HTMLElement): void {
   const keyInput = q<HTMLInputElement>("#nocturnal-key");
   const keyToggle = q<HTMLButtonElement>("#nocturnal-key-toggle");
   const modelInput = q<HTMLInputElement>("#nocturnal-model");
+  const oauthUrlInput = q<HTMLInputElement>("#nocturnal-oauth-url");
+  const oauthKeyInput = q<HTMLInputElement>("#nocturnal-oauth-key");
   const checkBtn = q<HTMLButtonElement>("#nocturnal-check");
   const statusEl = q("#nocturnal-status");
 
@@ -44,6 +46,8 @@ export function initNocturnalSettings(root: HTMLElement): void {
   baseInput.value = cfg.baseUrl;
   keyInput.value = cfg.apiKey;
   modelInput.value = cfg.model;
+  oauthUrlInput.value = cfg.oauthUrl;
+  oauthKeyInput.value = cfg.oauthKey;
 
   keyToggle.addEventListener("click", () => {
     const show = keyInput.type === "password";
@@ -64,19 +68,29 @@ export function initNocturnalSettings(root: HTMLElement): void {
     saveNocturnalConfig({ model: modelInput.value });
     reset();
   });
+  oauthUrlInput.addEventListener("input", () => {
+    saveNocturnalConfig({ oauthUrl: oauthUrlInput.value });
+    reset();
+  });
+  oauthKeyInput.addEventListener("input", () => {
+    saveNocturnalConfig({ oauthKey: oauthKeyInput.value });
+    reset();
+  });
 
   // ---------- Проверка ----------
 
   const check = async (): Promise<void> => {
     if (checking) return;
-    const { baseUrl, apiKey, model } = saveNocturnalConfig({
+    const { baseUrl, apiKey, model, oauthKey } = saveNocturnalConfig({
       baseUrl: baseInput.value,
       apiKey: keyInput.value,
       model: modelInput.value,
+      oauthUrl: oauthUrlInput.value,
+      oauthKey: oauthKeyInput.value,
     });
     const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?/i.test(baseUrl);
-    if (apiKey === "" && !local) {
-      setStatus("error", "Сначала вставь API-ключ (для локальных серверов ключ не нужен).");
+    if (apiKey === "" && oauthKey === "" && !local) {
+      setStatus("error", "Вставь API-ключ или авторизационный ключ OAuth (для локальных серверов ключ не нужен).");
       return;
     }
     if (model === "") {

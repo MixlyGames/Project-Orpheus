@@ -621,7 +621,7 @@
                     <div class="nocturnal-block" id="nocturnal-block" hidden>
                       <div class="row">
                         <div class="row-text">
-                          <p class="row-title">Адрес сервера Nocturnal</p>
+                          <p class="row-title">Адрес сервера Nocturnal Protocol</p>
                           <p class="row-desc">OpenAI-совместимый API: ChatGPT (api.openai.com/v1), OpenRouter, DeepSeek, Groq, локальный Ollama и другие.</p>
                         </div>
                         <div class="row-field">
@@ -630,7 +630,7 @@
                       </div>
                       <div class="row">
                         <div class="row-text">
-                          <p class="row-title">API-ключ Nocturnal</p>
+                          <p class="row-title">API-ключ Nocturnal Protocol</p>
                           <p class="row-desc">Хранится на этом компьютере в открытом виде. Для локальных серверов (Ollama) можно оставить пустым.</p>
                         </div>
                         <div class="row-field">
@@ -640,8 +640,26 @@
                       </div>
                       <div class="row">
                         <div class="row-text">
+                          <p class="row-title">OAuth 2.0 (GigaChat)</p>
+                          <p class="row-desc">Для серверов с токеном доступа вместо ключа. Укажи авторизационный ключ — провайдер сам получит access token.</p>
+                        </div>
+                        <div class="row-field">
+                          <input class="input" id="nocturnal-oauth-url" type="text" autocomplete="off" spellcheck="false" placeholder="https://ngw.devices.sberbank.ru:9443/api/v2/oauth" aria-label="OAuth токен-эндпоинт" />
+                        </div>
+                      </div>
+                      <div class="row">
+                        <div class="row-text">
+                          <p class="row-title">Авторизационный ключ OAuth</p>
+                          <p class="row-desc">Base64 от Client ID:Client Secret (выдаёт личный кабинет GigaChat). Если задан, обычный API-ключ не нужен.</p>
+                        </div>
+                        <div class="row-field">
+                          <input class="input" id="nocturnal-oauth-key" type="text" autocomplete="off" spellcheck="false" placeholder="Base64…" aria-label="Авторизационный ключ OAuth" />
+                        </div>
+                      </div>
+                      <div class="row">
+                        <div class="row-text">
                           <p class="row-title">Модель</p>
-                          <p class="row-desc">Имя модели, как его понимает выбранный сервер (например gpt-4o-mini, deepseek-chat, llama3).</p>
+                          <p class="row-desc">Имя модели, как его понимает выбранный сервер (например gpt-4o-mini, deepseek-chat, GigaChat).</p>
                         </div>
                         <div class="row-field">
                           <input class="input" id="nocturnal-model" type="text" autocomplete="off" spellcheck="false" placeholder="gpt-4o-mini" aria-label="Модель Nocturnal" />
