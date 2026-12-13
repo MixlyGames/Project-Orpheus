@@ -113,7 +113,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "irrational_cruelty",
     title: "SHOWTIME",
-    description: "Вы подавили ядро ДИВЫ.",
+    description: "Вы подавили ядро Галеона.",
     icon: "trophy",
     secret: true,
   },

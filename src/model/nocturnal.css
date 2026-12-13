@@ -1,0 +1,15 @@
+/* ---------- Блок Nocturnal во вкладке «Модель» → «Провайдер» (src/model/nocturnal-ui.ts) ----------
+   Выпадающие списки и .row-field лежат в src/ui/dropdown.css. */
+
+.nocturnal-block[hidden] {
+  display: none;
+}
+
+/* Состояния строки проверки. */
+.nocturnal-block .row-desc.is-ok {
+  color: #5ccf8a;
+}
+
+.nocturnal-block .row-desc.is-error {
+  color: #ff8a8a;
+}

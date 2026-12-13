@@ -26,7 +26,6 @@
     </div>
 
     <header class="titlebar" data-tauri-drag-region>
-      <span class="titlebar-name" data-tauri-drag-region>Орфея</span>
       <span class="dev-badge" data-dev-only data-tauri-drag-region>DEV BUILD</span>
       <div class="win-controls">
         <button class="win-btn" id="win-min" type="button" aria-label="Свернуть">
@@ -618,7 +617,43 @@
                         </div>
                         <button class="btn" id="gemini-check" type="button">Проверить работоспособность</button>
                       </div>
-                      <p class="model-note">На бесплатном тарифе Google может использовать сообщения из чата для улучшения своих продуктов.</p>
+                    </div>
+                    <div class="nocturnal-block" id="nocturnal-block" hidden>
+                      <div class="row">
+                        <div class="row-text">
+                          <p class="row-title">Адрес сервера Nocturnal</p>
+                          <p class="row-desc">OpenAI-совместимый API: ChatGPT (api.openai.com/v1), OpenRouter, DeepSeek, Groq, локальный Ollama и другие.</p>
+                        </div>
+                        <div class="row-field">
+                          <input class="input" id="nocturnal-base" type="text" autocomplete="off" spellcheck="false" placeholder="https://api.openai.com/v1" aria-label="Адрес сервера Nocturnal" />
+                        </div>
+                      </div>
+                      <div class="row">
+                        <div class="row-text">
+                          <p class="row-title">API-ключ Nocturnal</p>
+                          <p class="row-desc">Хранится на этом компьютере в открытом виде. Для локальных серверов (Ollama) можно оставить пустым.</p>
+                        </div>
+                        <div class="row-field">
+                          <input class="input" id="nocturnal-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" aria-label="API-ключ Nocturnal" />
+                          <button class="btn" id="nocturnal-key-toggle" type="button" aria-pressed="false">Показать</button>
+                        </div>
+                      </div>
+                      <div class="row">
+                        <div class="row-text">
+                          <p class="row-title">Модель</p>
+                          <p class="row-desc">Имя модели, как его понимает выбранный сервер (например gpt-4o-mini, deepseek-chat, llama3).</p>
+                        </div>
+                        <div class="row-field">
+                          <input class="input" id="nocturnal-model" type="text" autocomplete="off" spellcheck="false" placeholder="gpt-4o-mini" aria-label="Модель Nocturnal" />
+                        </div>
+                      </div>
+                      <div class="row">
+                        <div class="row-text">
+                          <p class="row-title">Проверка</p>
+                          <p class="row-desc" id="nocturnal-status" role="status">Проверит адрес, ключ и модель одним тестовым запросом.</p>
+                        </div>
+                        <button class="btn" id="nocturnal-check" type="button">Проверить работоспособность</button>
+                      </div>
                     </div>
                     <div class="row">
                       <div class="row-text">

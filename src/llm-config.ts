@@ -45,3 +45,52 @@ export function saveGeminiConfig(patch: Partial<GeminiConfig>): GeminiConfig {
   }
   return next;
 }
+
+// ---------- Nocturnal Protocol: универсальный OpenAI-совместимый провайдер ----------
+// Один провайдер на всех, кто говорит по протоколу OpenAI Chat Completions: ChatGPT (OpenAI),
+// OpenRouter, DeepSeek, Groq, локальный Ollama и другие. Отличаются только адрес, ключ и имя модели.
+
+const NOCTURNAL_STORAGE_KEY = "orpheus.llm.nocturnal";
+
+/** Адрес по умолчанию — официальный OpenAI API (ChatGPT). Для другого сервера меняется в настройках. */
+export const DEFAULT_NOCTURNAL_BASE = "https://api.openai.com/v1";
+
+/** Модель по умолчанию. Её можно свободно заменить на любую, которую понимает выбранный сервер. */
+export const DEFAULT_NOCTURNAL_MODEL = "gpt-4o-mini";
+
+export interface NocturnalConfig {
+  /** Корень API без завершающего слэша, например https://api.openai.com/v1 или http://127.0.0.1:11434/v1. */
+  baseUrl: string;
+  /** API-ключ. Для локальных серверов без авторизации (Ollama) можно оставить пустым. */
+  apiKey: string;
+  /** Имя модели в терминах выбранного сервера. */
+  model: string;
+}
+
+export function loadNocturnalConfig(): NocturnalConfig {
+  try {
+    const raw = localStorage.getItem(NOCTURNAL_STORAGE_KEY);
+    const v = (raw ? JSON.parse(raw) : {}) as Record<string, unknown>;
+    return {
+      baseUrl: typeof v.baseUrl === "string" && v.baseUrl.trim() !== "" ? v.baseUrl.trim() : DEFAULT_NOCTURNAL_BASE,
+      apiKey: typeof v.apiKey === "string" ? v.apiKey.trim() : "",
+      model: typeof v.model === "string" && v.model.trim() !== "" ? v.model.trim() : DEFAULT_NOCTURNAL_MODEL,
+    };
+  } catch {
+    return { baseUrl: DEFAULT_NOCTURNAL_BASE, apiKey: "", model: DEFAULT_NOCTURNAL_MODEL };
+  }
+}
+
+/** Сохраняет изменённые поля и возвращает итоговый конфиг. */
+export function saveNocturnalConfig(patch: Partial<NocturnalConfig>): NocturnalConfig {
+  const next = { ...loadNocturnalConfig(), ...patch };
+  next.baseUrl = next.baseUrl.trim() || DEFAULT_NOCTURNAL_BASE;
+  next.apiKey = next.apiKey.trim();
+  next.model = next.model.trim() || DEFAULT_NOCTURNAL_MODEL;
+  try {
+    localStorage.setItem(NOCTURNAL_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Не сохранилось (например, хранилище переполнено): настройки придётся ввести заново.
+  }
+  return next;
+}

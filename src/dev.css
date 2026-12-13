@@ -5,9 +5,7 @@ body:not(.dev-mode) [data-dev-only] {
 }
 
 .dev-badge {
-  position: absolute;
-  margin-left: 60px;
-  margin-right: auto;
+  margin-right: auto;   /* занимает свободное место, прижимает badge влево, кнопки — вправо */
   padding: 1px 7px;
   font-family: var(--mono);
   font-size: 0.62rem;

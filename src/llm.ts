@@ -4,6 +4,7 @@
 import type { ProviderKind } from "./settings";
 import { log } from "./log";
 import { geminiProvider } from "./providers/gemini";
+import { nocturnalProvider } from "./providers/nocturnal";
 import { missingImagesNote, textAttachmentsBlock, type Attachment } from "./attachments";
 
 export type Role = "user" | "assistant";
@@ -320,5 +321,6 @@ export const orpheaProvider: LLMProvider = {
 export function providerFor(kind: ProviderKind): LLMProvider {
   if (kind === "orphea") return orpheaProvider;
   if (kind === "gemini") return geminiProvider;
+  if (kind === "nocturnal") return nocturnalProvider;
   return fakeProvider;
 }

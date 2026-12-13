@@ -18,6 +18,7 @@ import {
   onCoreSuppressionChange,
 } from "../core/suppression";
 import { initGeminiSettings } from "./gemini-ui";
+import { initNocturnalSettings } from "./nocturnal-ui";
 import { initProviderSelects } from "./provider-ui";
 import { initBrowserView, initToolsView } from "../settings-tools";
 
@@ -110,6 +111,7 @@ export function initModelView(): void {
 
   initProviderSelects();
   initGeminiSettings(root);
+  initNocturnalSettings(root);
   select("provider");
   initToolsView();
   initBrowserView();

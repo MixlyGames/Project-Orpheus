@@ -28,10 +28,8 @@ import { chromium } from "playwright-core";
 const PROFILE_DIR = process.env.ORPHEUS_BROWSER_PROFILE || path.join(process.cwd(), ".browser-profile");
 /** Порядок: системные Edge и Chrome, потом Chromium от Playwright (undefined). */
 const CHANNELS = ["msedge", "chrome", undefined];
-// Явный выбор пользователя: если задан ORPHEUS_BROWSER_CHANNEL, пробуем сначала его,
-// потом обычный порядок (на случай, если выбранного браузера нет в системе).
+// Явный выбор пользователя: если задан ORPHEUS_BROWSER_CHANNEL, запускаем только его (без отката).
 const WANTED_CHANNEL = process.env.ORPHEUS_BROWSER_CHANNEL;
-// Явный выбор = только он, без отката. Если его нет в системе — честная ошибка no_browser.
 const LAUNCH_ORDER = WANTED_CHANNEL
   ? [WANTED_CHANNEL === "chromium" ? undefined : WANTED_CHANNEL]
   : CHANNELS;
@@ -60,7 +58,6 @@ class CodedError extends Error {
 function send(obj) {
   process.stdout.write(JSON.stringify(obj) + "\n");
 }
-process.stdout.on("error", () => process.exit(0)); // приложение закрылось
 
 // ---------- Защита от доступа к локальной сети ----------
 
@@ -83,15 +80,15 @@ function isPrivateIp(ip) {
     if (v === "::" || v === "::1") return true;
     if (v.startsWith("::ffff:")) {
       const rest = v.slice(7);
-      return net.isIPv4(rest) ? isPrivateIp(rest) : true; // в шестнадцатеричной записи не разбираем: блокируем
+      return net.isIPv4(rest) ? isPrivateIp(rest) : true;
     }
     return /^f[cd]/.test(v) || /^fe[89ab]/.test(v);
   }
-  return true; // не похоже на адрес: на всякий случай блокируем
+  return true;
 }
 
 const LOCAL_SUFFIXES = [".localhost", ".local", ".internal", ".lan", ".home.arpa"];
-const hostCache = new Map(); // хост -> { blocked, at }
+const hostCache = new Map();
 const HOST_CACHE_MS = 60_000;
 
 async function isBlockedHost(rawHost) {
@@ -106,7 +103,7 @@ async function isBlockedHost(rawHost) {
     const records = await dns.lookup(host, { all: true });
     blocked = records.some((r) => isPrivateIp(r.address));
   } catch {
-    blocked = false; // не резолвится: страница всё равно не откроется
+    blocked = false;
   }
   hostCache.set(host, { blocked, at: Date.now() });
   return blocked;
@@ -205,7 +202,6 @@ const CHALLENGE_TITLE = /just a moment|attention required|один момент|
 const CHALLENGE_TEXT =
   /verify you are (a )?human|are you a robot|unusual traffic|bots use duckduckgo|select all squares|подтвердите,? что вы не робот|нестандартный трафик|подозрительный трафик/i;
 
-/** Похожа ли страница на проверку «вы не робот». При сбое проверки считаем, что да (страница ещё грузится). */
 async function hasChallenge(page) {
   try {
     if (CHALLENGE_URL.test(page.url())) return true;
@@ -242,7 +238,6 @@ async function settle(page, waitFor) {
   else await page.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => {});
 }
 
-/** Открывает страницу, при необходимости проводит через капчу, отдаёт её в fn и закрывает. */
 async function withPage(opts, fn) {
   await assertPublicUrl(opts.url);
   let wantVisible = false;
@@ -261,7 +256,7 @@ async function withPage(opts, fn) {
       if (challenged) {
         if (!opts.interactive) throw new CodedError("captcha");
         if (!wantVisible) {
-          wantVisible = true; // повторяем то же самое, но уже в окне
+          wantVisible = true;
           continue;
         }
         send({ event: "captcha", state: "waiting" });
@@ -276,11 +271,11 @@ async function withPage(opts, fn) {
         await settle(page, opts.waitFor);
       }
 
-      await assertPublicUrl(page.url()); // после редиректов
+      await assertPublicUrl(page.url());
       return await fn(page);
     } finally {
       await page.close().catch(() => {});
-      if (visible) await closeContext(); // окно с капчей больше не нужно, дальше работаем без окна
+      if (visible) await closeContext();
     }
   }
   throw new CodedError("captcha");
@@ -317,7 +312,6 @@ const methods = {
     const maxChars = clamp(Number(params.maxChars) || DEFAULT_TEXT_CHARS, 500, MAX_TEXT_CHARS);
     return await withPage(opts, async (page) => {
       const raw = await page.evaluate(() => {
-        // Страница одноразовая: чистим её прямо на месте, чтобы innerText сохранил переносы строк.
         document
           .querySelectorAll("script,style,noscript,template,svg,nav,footer,aside,iframe,[aria-hidden=true],[hidden]")
           .forEach((el) => el.remove());
@@ -403,3 +397,10 @@ process.on("unhandledRejection", (err) => log("необработанная ош
 const rl = readline.createInterface({ input: process.stdin });
 rl.on("line", (line) => void handle(line));
 rl.on("close", () => void shutdown()); // приложение закрылось: закрываем и браузер
+
+// Если приложение закрыло stdout или убивает процесс — всё равно закрываем браузер,
+// иначе Chromium останется сиротой и будет висеть в диспетчере задач.
+process.stdout.on("error", () => void shutdown());
+for (const sig of ["SIGINT", "SIGTERM"]) {
+  process.on(sig, () => void shutdown());
+}

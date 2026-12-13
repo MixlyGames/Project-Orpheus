@@ -140,18 +140,23 @@ body[data-nav="top"] .dock {
   border-radius: 999px;
   flex-direction: row;
   transform: translateX(-50%);
-  /* Без подложки: только вкладки и линия под активной. */
   border-color: transparent;
   background: none;
   box-shadow: none;
   backdrop-filter: none;
+  
 }
 
 body[data-nav="top"] .titlebar {
   height: 30px;
+  display: flex;
+  align-items: center;
 }
 
 body[data-nav="top"] .win-controls {
+  margin-left: auto;        /* ← вот это толкает кнопки вправо */
+  display: flex;
+  align-items: center;
   padding: 2px;
 }
 
@@ -246,6 +251,7 @@ body[data-nav="top"] .dock-btn {
   height: 30px;
   padding: 0 14px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 body[data-nav="top"] .dock-btn svg {
@@ -1684,4 +1690,15 @@ body[data-nav="top"] .tb-actions {
 
 .select-item[aria-selected="true"] {
   background: rgba(var(--fg-rgb), 0.12);
+}
+/* Узкое окно (например, 1118×720): панель сверху не должна наезжать на кнопки окна. */
+@media (max-width: 1920px) {
+  body[data-nav="top"] .dock-btn {
+    padding: 0 9px;
+    gap: 5px;
+  }
+  body[data-nav="top"] .dock-label {
+    font-size: 0.74rem;
+    letter-spacing: 0.01em;
+  }
 }

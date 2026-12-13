@@ -17,7 +17,7 @@ export function placeInChat(place: AvatarPlace): boolean {
 export function placeOnDesktop(place: AvatarPlace): boolean {
   return place === "desktop" || place === "both";
 }
-export type ProviderKind = "fake" | "orphea" | "gemini";
+export type ProviderKind = "fake" | "orphea" | "gemini" | "nocturnal";
 
 export type Settings = {
   /** Где стоит панель кнопок: слева (вертикально) или сверху (горизонтально). */
