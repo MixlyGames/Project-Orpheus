@@ -227,6 +227,8 @@ function flightFrames(from: Rect, to: Rect, f: Flight, vertical: boolean): Keyfr
 function placeThumb(animate: boolean): void {
   const next = measure();
   if (!next) return;
+  // Если активная кнопка откреплена и скрыта, линии под ней нет.
+  dockThumb.style.opacity = dockBtns[activeIndex()]?.dataset.pin === "off" ? "0" : "";
   const fromIndex = thumbIndex;
   let start = thumbRect;
   thumbRect = next;
@@ -260,6 +262,14 @@ function placeThumb(animate: boolean): void {
     duration: f.duration,
     easing: "linear",
   });
+}
+
+/** Пересчёт панели после перестановки или закрепления кнопок (вызывает меню навигации). */
+export function refreshDock(): void {
+  // Массив кнопок держим в порядке на экране: от него считается длина перелёта линии.
+  dockBtns.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  thumbIndex = activeIndex();
+  placeThumb(false);
 }
 
 // ---------- Переключение разделов ----------
@@ -642,17 +652,69 @@ onSettings(applySettings);
 
 // ---------- Запуск ----------
 
+/**
+ * Переезд вкладки «ИИ» в «Настройки». Узлы переносятся живыми, поэтому обработчики и сохранение
+ * работают как раньше. Запускать после initModelView: он ищет поля внутри старой вкладки.
+ */
+function moveAiProvider(): void {
+  const pane = document.getElementById("model-pane-provider");
+  const slot = document.querySelector<HTMLElement>('[data-set-sec="ai-provider"]');
+  if (!pane || !slot) return;
+  const box = document.createElement("div");
+  box.className = "model-pane set-moved"; // model-pane сохраняет стили полей из model.css
+  box.append(...Array.from(pane.childNodes));
+  slot.replaceChildren(box);
+  const note = document.createElement("p");
+  note.className = "row-desc";
+  note.textContent = "Провайдер переехал: «Настройки» → «ИИ».";
+  pane.append(note);
+}
+
 /** Настройки: все разделы идут одной лентой. Список слева прокручивает к разделу, а подсветка следует за тем, что сейчас на экране. */
 function initSettingsNav(): void {
   const main = document.querySelector<HTMLElement>(".set-main");
   const page = main?.closest<HTMLElement>(".page");
   const btns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-set-nav]"));
   if (!main || !page || btns.length === 0) return;
-  const sections = Array.from(main.querySelectorAll<HTMLElement>(":scope > [data-set-sec]"));
-  // Скрытые разделы (например, Dev без режима разработчика) в ленте не участвуют.
+  // Блоки страниц идут подряд и в том же порядке, что пункты меню слева.
+  const pageOrder: string[] = [];
+  btns.forEach((b) => {
+    const p = main.querySelector<HTMLElement>(`[data-set-sec="${b.dataset.setNav}"]`)?.dataset.setPage;
+    if (p && !pageOrder.includes(p)) pageOrder.push(p);
+  });
+  const rank = (el: HTMLElement): number => {
+    const i = pageOrder.indexOf(el.dataset.setPage ?? "");
+    return i < 0 ? pageOrder.length : i;
+  };
+  const paged = Array.from(main.children).filter((el): el is HTMLElement => el instanceof HTMLElement && !!el.dataset.setPage);
+  main.append(...[...paged].sort((a, b) => rank(a) - rank(b)));
+  const sections = Array.from(main.querySelectorAll<HTMLElement>("[data-set-sec]"));
+  // true: справа только выбранная страница. false: лента всех страниц подряд. Переключается одной строкой.
+  const SETTINGS_PAGES = false;
+  // Заголовок страницы («Общее», «ИИ») ведёт к её первому разделу и показывает страницу сверху.
+  document.querySelectorAll<HTMLButtonElement>("[data-set-group]").forEach((head) =>
+    head.addEventListener("click", () => {
+      head.parentElement?.querySelector<HTMLButtonElement>("[data-set-nav]")?.click();
+      page.scrollTo({ top: 0 });
+    }),
+  );
+  // Скрытые разделы (Dev без режима разработчика) и разделы чужих страниц не участвуют.
   const shown = (): HTMLElement[] => sections.filter((s) => s.offsetParent !== null);
 
+  // Страницы: при true справа видны только разделы выбранной страницы, при false вся лента сразу.
+  let currentPage = "";
+  const applyPage = (name: string): void => {
+    currentPage = name;
+    main.dataset.page = name;
+    main.querySelectorAll<HTMLElement>("[data-set-page]").forEach((el) => {
+      el.classList.toggle("is-off-page", SETTINGS_PAGES && el.dataset.setPage !== name);
+    });
+    pad();
+  };
+
   const select = (id: string): void => {
+    const pageOf = sections.find((s) => s.dataset.setSec === id)?.dataset.setPage;
+    if (pageOf && pageOf !== currentPage) applyPage(pageOf);
     main.dataset.active = id;
     btns.forEach((b) => {
       const on = b.dataset.setNav === id;
@@ -669,17 +731,19 @@ function initSettingsNav(): void {
     main.style.paddingBottom = `${Math.max(0, page.clientHeight - last.offsetHeight - 48)}px`;
   };
 
-  // Активен последний раздел, верх которого уже дошёл до линии чуть ниже верха страницы.
+  // Активен первый раздел, которого реально видно: три четверти его высоты или 40% страницы
+  // (для высоких). Раздел, почти уехавший под верхнюю панель, уже не считается.
   let lockUntil = 0;
   const spy = (): void => {
     if (performance.now() < lockUntil) return;
-    const line = page.getBoundingClientRect().top + 48;
-    const list = shown();
-    let id = list[0]?.dataset.setSec ?? "profile";
-    for (const s of list) {
-      if (s.getBoundingClientRect().top <= line) id = s.dataset.setSec ?? id;
-    }
-    if (id !== main.dataset.active) select(id);
+    const view = page.getBoundingClientRect();
+    const active = shown().find((s) => {
+      const r = s.getBoundingClientRect();
+      const visible = Math.min(r.bottom, view.bottom) - Math.max(r.top, view.top);
+      return visible >= Math.min(r.height * 0.75, view.height * 0.4);
+    });
+    const id = active?.dataset.setSec;
+    if (id && id !== main.dataset.active) select(id);
   };
 
   btns.forEach((b) =>
@@ -715,6 +779,7 @@ function initSettingsNav(): void {
   new ResizeObserver(refresh).observe(page);
   // Режим разработчика включили или выключили: набор разделов в ленте поменялся.
   new MutationObserver(refresh).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  select(sections[0]?.dataset.setSec ?? "profile"); // первая страница открыта сразу
   refresh();
 }
 
@@ -802,6 +867,7 @@ export function initShell(h: ShellHooks): void {
   safeInit("Аватар", initAvatarView);
   safeInit("Достижения", initAchievementsView);
   safeInit("Модель", initModelView);
+  safeInit("Перенос провайдера", moveAiProvider);
   safeInit("Воспоминания", initMemoriesDev);
   safeInit("Подавление ядра", initCoreSuppression);
 

@@ -1146,6 +1146,158 @@ body.nav-no-labels[data-nav="top"] .dock-btn {
   outline-offset: 1px;
 }
 
+/* Настройки: заголовка страницы нет (у референса его тоже нет). Масштаб подбирается числом ниже. */
+.view[data-view="settings"] .page-head {
+  display: none;
+}
+
+.view[data-view="settings"] .page-inner {
+  zoom: 1.0;
+}
+
+/* Перенесённый «Провайдер», раскладка колонкой: подпись, под ней поле. Строки с переключателем
+   остаются в один ряд. */
+.set-main .set-moved.model-pane .row:not(:has(input[type="checkbox"])) {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.set-main .set-moved.model-pane .row {
+  border: 0;
+  padding: 10px 0;
+}
+
+.set-main .set-moved.model-pane .row:not(:has(input[type="checkbox"])) > * {
+  flex: none;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: 0;
+}
+
+.set-main .set-moved.model-pane .row > button {
+  align-self: flex-start;
+}
+
+.set-moved .row input:not([type="checkbox"], [type="range"]) {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  padding-top: 9px;
+  padding-bottom: 9px;
+  font-size: 0.9rem;
+}
+
+.set-moved .row-title {
+  font-size: 0.95rem;
+}
+
+.set-moved .row-desc {
+  font-size: 0.8rem;
+}
+
+/* Поля выбранного провайдера: с отступом и линией слева, как вложенный уровень. */
+.set-moved [id$="-block"] {
+  margin-left: 4px;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+
+/* Перенесённые из «ИИ» блоки: без второй карточки внутри карточки (и чтобы списки не обрезались). */
+.set-moved.model-pane {
+  padding: 0;
+  overflow: visible;
+}
+
+.set-main .set-moved .panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+/* Свёрнутый крупный раздел: карточка-кнопка, внутри блоки с разделителями. */
+.set-fold-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.set-fold-head > span > span {
+  display: block;
+}
+
+.set-fold-head svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  transition: transform 0.2s;
+}
+
+.set-fold.is-open .set-fold-head svg {
+  transform: rotate(180deg);
+}
+
+.set-fold-body {
+  display: none;
+}
+
+.set-fold.is-open .set-fold-body {
+  display: block;
+}
+
+.set-fold-sec {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+/* Группа с подпунктами («ИИ»): список с линией слева раскрыт, только пока группа активна. */
+.set-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.set-group:has(.set-sub .is-on) > .set-nav-btn {
+  color: var(--text);
+  background: rgba(var(--fg-rgb), 0.08);
+}
+
+.set-sub {
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 18px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+}
+
+.set-group:has(.set-sub .is-on) > .set-sub {
+  display: flex;
+}
+
+/* Шрифт один на всё приложение (Golos Text, как у референса), в том числе у больших заголовков. */
+.page-head .title {
+  font-family: var(--font);
+}
+
+.set-main .set-page-title {
+  font-family: var(--font);
+}
+
 .set-main {
   display: flex;
   flex-direction: column;
@@ -1701,4 +1853,15 @@ body[data-nav="top"] .tb-actions {
     font-size: 0.74rem;
     letter-spacing: 0.01em;
   }
+}
+/* Страницы настроек: разделы чужих страниц скрыты, у каждой страницы свой крупный заголовок. */
+.set-main .is-off-page {
+  display: none !important;
+}
+
+.set-page-title {
+  margin: 4px 4px 0;
+  font-family: "Unbounded", var(--font);
+  font-size: 1.5rem;
+  font-weight: 600;
 }

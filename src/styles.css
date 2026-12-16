@@ -33,7 +33,7 @@
   --title-c: #9d9da7;
   --selection: rgba(200, 200, 210, 0.26);
   --selection-title: rgba(200, 200, 210, 0.2);
-  --font: "Unbounded", "Golos Text Variable", "Segoe UI Variable Text", "Segoe UI",
+  --font: "Golos Text Variable", "Segoe UI Variable Text", "Segoe UI",
     system-ui, sans-serif;
   --mono: "JetBrains Mono Variable", "Cascadia Mono", Consolas, monospace;
 }
@@ -58,6 +58,11 @@
 
 * {
   box-sizing: border-box;
+}
+
+/* Базовый размер: все размеры в rem растут вместе с ним. Golos мельче Unbounded, поэтому 18px. */
+html {
+  font-size: 112.5%;
 }
 
 html,

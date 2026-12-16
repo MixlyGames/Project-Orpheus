@@ -10,6 +10,7 @@ import "./memories/overlay"; // путь поправь под свой
 import { installContextMenu } from "./contextmenu";
 import { initUiScale } from "./ui-scale";
 import { showHorrorDisclaimer } from "./horror-disclaimer";
+import "./nav-menu"; // меню навигации: порядок и закрепление вкладок панели
 
 installGlobalErrorLogging();
 initUiScale();

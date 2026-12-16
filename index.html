@@ -868,37 +868,42 @@
 
               <div class="set-layout">
               <nav class="set-nav" aria-label="Разделы настроек">
-                <button type="button" class="set-nav-btn is-on" data-set-nav="profile" aria-pressed="true">
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5" /><path d="M3.2 13c.6-2.4 2.4-3.6 4.8-3.6s4.2 1.2 4.8 3.6" /></svg>
-                  <span>Профиль</span>
-                </button>
-                <button type="button" class="set-nav-btn" data-set-nav="chat" aria-pressed="false">
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h7A1.5 1.5 0 0 1 13 4.5v5a1.5 1.5 0 0 1-1.5 1.5H8l-3 2.5V11h-.5A1.5 1.5 0 0 1 3 9.5v-5z" /></svg>
-                  <span>Чат</span>
-                </button>
-                <button type="button" class="set-nav-btn" data-set-nav="ui" aria-pressed="false">
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="2" /><path d="M2.5 6.5h11M5.5 3v10" /></svg>
-                  <span>Интерфейс</span>
-                </button>
-                <button type="button" class="set-nav-btn" data-set-nav="look" aria-pressed="false">
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.6" /><path d="M8 2v1.4M8 12.6V14M2 8h1.4M12.6 8H14M3.8 3.8l1 1M11.2 11.2l1 1M12.2 3.8l-1 1M4.8 11.2l-1 1" /></svg>
-                  <span>Оформление</span>
-                </button>
-                <button type="button" class="set-nav-btn" data-set-nav="data" aria-pressed="false">
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="8" cy="4.5" rx="4.5" ry="2" /><path d="M3.5 4.5v7c0 1.1 2 2 4.5 2s4.5-.9 4.5-2v-7M3.5 8c0 1.1 2 2 4.5 2s4.5-.9 4.5-2" /></svg>
-                  <span>Данные</span>
-                </button>
-                <button type="button" class="set-nav-btn" data-set-nav="dev" data-dev-only aria-pressed="false">
+      <div class="set-group" data-set-page="general">
+        <button type="button" class="set-nav-btn" data-set-group="general"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5" /><path d="M3.2 13c.6-2.4 2.4-3.6 4.8-3.6s4.2 1.2 4.8 3.6" /></svg><span>Общее</span></button>
+        <div class="set-sub">
+          <button type="button" class="set-nav-btn" data-set-nav="profile" aria-pressed="false"><span>Профиль</span></button>
+          <button type="button" class="set-nav-btn" data-set-nav="chat" aria-pressed="false"><span>Чат</span></button>
+          <button type="button" class="set-nav-btn" data-set-nav="data" aria-pressed="false"><span>Данные</span></button>
+        </div>
+      </div>
+      <div class="set-group" data-set-page="look">
+        <button type="button" class="set-nav-btn" data-set-group="look"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.5" /><path d="M8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14M3.8 3.8l1 1M11.2 11.2l1 1M3.8 12.2l1-1M11.2 4.8l1-1" /></svg><span>Внешний вид</span></button>
+        <div class="set-sub">
+          <button type="button" class="set-nav-btn" data-set-nav="ui" aria-pressed="false"><span>Интерфейс</span></button>
+          <button type="button" class="set-nav-btn" data-set-nav="look" aria-pressed="false"><span>Оформление</span></button>
+        </div>
+      </div>
+      <div class="set-group" data-set-page="ai">
+        <button type="button" class="set-nav-btn" data-set-group="ai"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3l1.3 3.7L12 8l-3.7 1.3L7 13l-1.3-3.7L2 8l3.7-1.3L7 3zM12.5 2v3M11 3.5h3" /></svg><span>ИИ</span></button>
+        <div class="set-sub">
+          <button type="button" class="set-nav-btn" data-set-nav="ai-provider" aria-pressed="false"><span>Провайдер</span></button>
+          <button type="button" class="set-nav-btn" data-set-nav="ai-relations" aria-pressed="false"><span>Отношения</span></button>
+          <button type="button" class="set-nav-btn" data-set-nav="ai-memory" aria-pressed="false"><span>Память</span></button>
+          <button type="button" class="set-nav-btn" data-set-nav="ai-tools" aria-pressed="false"><span>Тулзы</span></button>
+        </div>
+      </div>
+      <button type="button" class="set-nav-btn" data-set-nav="dev" data-dev-only aria-pressed="false">
                   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5L2.5 8l3 3M10.5 5l3 3-3 3M9 3.5l-2 9" /></svg>
                   <span>Dev</span>
                 </button>
-                <button type="button" class="set-nav-btn" data-set-nav="about" aria-pressed="false">
+      <button type="button" class="set-nav-btn" data-set-nav="about" aria-pressed="false">
                   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><path d="M8 7.2V11M8 5h.01" /></svg>
                   <span>О приложении</span>
                 </button>
-              </nav>
+    </nav>
               <div class="set-main" data-active="profile">
-              <section class="panel" data-set-sec="profile">
+              <h2 class="set-page-title" data-set-page="general">Общее</h2>
+              <section class="panel" data-set-sec="profile" data-set-page="general">
                 <h3 class="panel-title">Профиль</h3>
                 <div class="profile-row">
                   <span class="set-ava" id="set-ava" aria-hidden="true">?</span>
@@ -910,7 +915,7 @@
                 </div>
               </section>
 
-              <section class="panel" data-set-sec="chat">
+              <section class="panel" data-set-sec="chat" data-set-page="general">
                 <h3 class="panel-title">Чат</h3>
                 <div class="row">
                   <div class="row-text">
@@ -923,7 +928,14 @@
                 </div>
               </section>
 
-              <section class="panel" data-set-sec="ui">
+              <h2 class="set-page-title" data-set-page="ai">ИИ</h2>
+              <section class="panel" data-set-sec="ai-provider" data-set-page="ai"><h3 class="panel-title">Провайдер</h3><p class="row-desc">Пока пусто.</p></section>
+              <section class="panel" data-set-sec="ai-relations" data-set-page="ai"><h3 class="panel-title">Отношения</h3><p class="row-desc">Пока пусто.</p></section>
+              <section class="panel" data-set-sec="ai-memory" data-set-page="ai"><h3 class="panel-title">Память</h3><p class="row-desc">Пока пусто.</p></section>
+              <section class="panel" data-set-sec="ai-tools" data-set-page="ai"><h3 class="panel-title">Тулзы</h3><p class="row-desc">Пока пусто.</p></section>
+
+              <h2 class="set-page-title" data-set-page="look">Внешний вид</h2>
+              <section class="panel" data-set-sec="ui" data-set-page="look">
                 <h3 class="panel-title">Интерфейс</h3>
                 <div class="row">
                   <div class="row-text">
@@ -949,9 +961,16 @@
                   </div>
                   <button class="switch" type="button" role="switch" aria-checked="false" aria-label="Режим разработчика" data-dev-switch><i></i></button>
                 </div>
+                <div class="row">
+                  <div class="row-text">
+                    <p class="row-title">Вкладки панели</p>
+                    <p class="row-desc">Порядок и закрепление меняются в меню «три полоски». Вернёт всё как было.</p>
+                  </div>
+                  <button class="btn" id="reset-nav" type="button">Как по умолчанию</button>
+                </div>
               </section>
 
-              <section class="panel" data-set-sec="look">
+              <section class="panel" data-set-sec="look" data-set-page="look">
                 <h3 class="panel-title">Оформление</h3>
                 <div class="opt-block">
                   <div class="row-text">
@@ -1060,7 +1079,7 @@
                 </div>
               </section>
 
-              <section class="panel" data-set-sec="data">
+              <section class="panel" data-set-sec="data" data-set-page="general">
                 <h3 class="panel-title">Данные</h3>
                 <div class="row">
                   <div class="row-text">
@@ -1071,7 +1090,7 @@
                 </div>
               </section>
 
-              <section class="panel dev-panel" data-dev-only data-set-sec="dev">
+              <section class="panel dev-panel" data-dev-only data-set-sec="dev" data-set-page="dev">
                 <h3 class="panel-title">Воспоминания Орфеи<span class="dev-tag">DEV BUILD</span></h3>
                 <p class="dev-empty">Одна строка — одна фраза. Они печатаются на фоне экрана по буквам, в случайных местах и под небольшим углом. «...» даёт долгую паузу.</p>
                 <textarea class="mem-editor" id="mem-editor" rows="9" spellcheck="false" aria-label="Фразы воспоминаний" placeholder="Он говорил, что я будто цветок..."></textarea>
@@ -1090,7 +1109,7 @@
                 </div>
               </section>
 
-              <section class="panel" data-set-sec="about">
+              <section class="panel" data-set-sec="about" data-set-page="about">
                 <h3 class="panel-title">О приложении</h3>
 
                 <p class="about-text">Project Orpheus: личная собеседница и компаньон в приключениях. Радуйтесь, веселитесь и вы всегда имеете возможность персонализировать Орфею под себя.</p>
