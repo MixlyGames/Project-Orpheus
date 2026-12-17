@@ -19,6 +19,8 @@ export function placeOnDesktop(place: AvatarPlace): boolean {
 }
 export type ProviderKind = "fake" | "orphea" | "gemini" | "nocturnal";
 
+export type ThinkingLevel = "normal" | "high" | "xhigh" | "persistent";
+
 export type Settings = {
   /** Где стоит панель кнопок: слева (вертикально) или сверху (горизонтально). */
   navPosition: NavPosition;
@@ -43,6 +45,8 @@ export type Settings = {
   avatarPlace: AvatarPlace;
   /** Кто отвечает в чате: заглушка или Орфея (Python-сервер). */
   provider: ProviderKind;
+  /** Режим размышления */
+  thinkingLevel: ThinkingLevel;
   /** Режим разработчика: технические детали и отладочные записи во вкладке «Дебаггер». */
   devMode: boolean;
   /** Акцентный цвет (#rrggbb) для переключателей, ползунков и выбранных плиток. Пусто: по умолчанию. */
@@ -83,6 +87,7 @@ const DEFAULTS: Settings = {
   accent: "",
   bgTile: 0,
   skin: "",
+  thinkingLevel: "normal",
 };
 
 function clamp(n: number, min: number, max: number): number {
@@ -114,6 +119,12 @@ function load(): Settings {
       accent: typeof p.accent === "string" && /^#[0-9a-f]{6}$/i.test(p.accent) ? p.accent : "",
       bgTile: typeof p.bgTile === "number" ? clamp(Math.round(p.bgTile), 0, 100) : DEFAULTS.bgTile,
       skin,
+      thinkingLevel:
+        p.thinkingLevel === "high" ||
+        p.thinkingLevel === "xhigh" ||
+        p.thinkingLevel === "persistent"
+          ? p.thinkingLevel
+          : "normal",
     };
   } catch {
     return { ...DEFAULTS };

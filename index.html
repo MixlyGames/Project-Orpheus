@@ -251,54 +251,152 @@
               <!-- Стартовый экран -->
               <div class="empty" id="empty">
                 <!-- Только текст: на стартовом экране без шара -->
-
+                
                 <h2 class="title title-sm" id="empty-title">Привет</h2>
                 <p class="subtitle" id="empty-sub">О чём поговорим?</p>
-              </div>
-
-              <div class="scroller" id="scroller">
-                <div class="thread" id="thread" aria-live="polite"></div>
-              </div>
-
-              <div class="composer-wrap" id="composer-wrap">
-                <!-- Прикреплённые к следующему сообщению файлы (src/chat.ts, src/attachments.ts). -->
-                <div class="attach-tray" id="attach-tray" hidden></div>
-                <div class="composer">
-                  <button class="attach-btn" id="attach-btn" type="button" aria-label="Прикрепить файл" title="Прикрепить картинку или текстовый файл">
-                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M13.5 7.5 8.3 12.7a3.3 3.3 0 0 1-4.7-4.7l5.6-5.6a2.2 2.2 0 0 1 3.1 3.1l-5.6 5.6a1.1 1.1 0 0 1-1.6-1.6L10.2 4.4" />
-                    </svg>
-                  </button>
-                  <input type="file" id="attach-input" multiple hidden />
-                  <textarea id="composer-input" rows="1" maxlength="8000" spellcheck="false" placeholder="Напиши Орфее…"></textarea>
-                  <button class="send" id="send" type="button" aria-label="Отправить" disabled>
-                    <svg class="ico-send" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" />
-                    </svg>
-                    <svg class="ico-stop" viewBox="0 0 16 16" fill="currentColor">
-                      <rect x="4" y="4" width="8" height="8" rx="2" />
-                    </svg>
-                  </button>
                 </div>
-                <p class="composer-hint">Enter — отправить, Shift + Enter — новая строка</p>
-              </div>
-            </div>
+                <div class="chat">
+                  <div class="scroller" id="scroller">
+                    <div class="thread" id="thread" aria-live="polite"></div>
+                  </div>
+                
+                  <div class="composer-wrap" id="composer-wrap">
+                
+                    <!-- Прикреплённые файлы -->
+                    <div class="attach-tray" id="attach-tray" hidden></div>
+                
+
+<div class="composer">
+
+  <!-- Верхний уровень: поле ввода -->
+  <div class="composer-input-area">
+    <textarea
+      id="composer-input"
+      rows="1"
+      maxlength="8000"
+      spellcheck="false"
+      placeholder="Напиши Орфее…"
+    ></textarea>
+  </div>
+
+  <!-- Нижний уровень: фиксированная панель инструментов -->
+  <div class="composer-toolbar">
+
+    <!-- Левая группа -->
+    <div class="composer-tools-left">
+
+      <button
+        class="attach-btn"
+        id="attach-btn"
+        type="button"
+        aria-label="Прикрепить файл"
+        title="Прикрепить картинку или текстовый файл"
+      >
+        <svg viewBox="0 0 16 16" fill="none"
+          stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round"
+          aria-hidden="true">
+          <path d="M13.5 7.5 8.3 12.7a3.3 3.3 0 0 1-4.7-4.7l5.6-5.6a2.2 2.2 0 0 1 3.1 3.1l-5.6 5.6a1.1 1.1 0 0 1-1.6-1.6L10.2 4.4" />
+        </svg>
+      </button>
+
+      <input type="file" id="attach-input" multiple hidden />
+
+    </div>
+
+    <!-- Правая группа -->
+    <div class="composer-tools-right">
+
+      <div class="thinking-control" id="thinking-control" data-level="normal">
+
+        <button
+          class="thinking-toggle"
+          id="thinking-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="thinking-panel"
+        >
+          <span class="thinking-model">gemini-3.5-flash-lite</span>
+          <span class="thinking-current" id="thinking-current">Normal</span>
+        </button>
+
+        <div class="thinking-panel" id="thinking-panel">
+
+          <div class="thinking-heading">
+            <span class="thinking-title">Thinking Level</span>
+            <span class="thinking-skull" aria-hidden="true">☠</span>
           </div>
 
-          <!-- Окошко Орфеи в правом углу: лицо модели от общего движка аватара (если выбрана 3D-модель),
-               иначе заглушка со звездой. -->
-          <aside class="agent" aria-label="Orpheus">
-            <div class="agent-view" id="agent-view">
-              <div class="agent-face" id="agent-face"></div>
-              <svg class="agent-star" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 2C12.8 8.2 15.8 11.2 22 12C15.8 12.8 12.8 15.8 12 22C11.2 15.8 8.2 12.8 2 12C8.2 11.2 11.2 8.2 12 2Z" />
-              </svg>
-            </div>
-          </aside>
-          </div>
-        </section>
+          <input
+            class="thinking-range"
+            id="thinking-level"
+            type="range"
+            min="0"
+            max="3"
+            step="1"
+            value="0"
+            aria-label="Уровень размышления"
+          />
 
-        <!-- История -->
+          <div class="thinking-scale">
+            <span>Normal</span>
+            <span>High</span>
+            <span>XHigh</span>
+            <span>Persistent</span>
+          </div>
+
+          <p class="thinking-warning" id="thinking-warning" hidden>
+            Persistent может значительно увеличить расход токенов.
+          </p>
+
+        </div>
+      </div>
+
+      <button class="send" id="send" type="button"
+        aria-label="Отправить" disabled>
+
+        <svg class="ico-send" viewBox="0 0 16 16"
+          fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" />
+        </svg>
+
+        <svg class="ico-stop" viewBox="0 0 16 16" fill="currentColor">
+          <rect x="4" y="4" width="8" height="8" rx="2" />
+        </svg>
+
+      </button>
+
+    </div>
+  </div>
+</div>
+
+                
+                    <p class="composer-hint">
+                      Enter — отправить, Shift + Enter — новая строка
+                    </p>
+                
+                  </div>
+                  <!-- Конец composer-wrap -->
+                
+                  <!-- Аватар Орфеи: отдельно от композера -->
+                  <aside class="agent" aria-label="Orpheus">
+                    <div class="agent-view" id="agent-view">
+                
+                      <div class="agent-face" id="agent-face"></div>
+                
+                      <svg class="agent-star" viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M12 2C12.8 8.2 15.8 11.2 22 12C15.8 12.8 12.8 15.8 12 22C11.2 15.8 8.2 12.8 2 12C8.2 11.2 11.2 8.2 12 2Z" />
+                      </svg>
+                
+                    </div>
+                  </aside>
+                
+                </div>
+                </section>
+                
+                <!-- История -->
         <section class="view" data-view="history" inert aria-hidden="true">
           <div class="page">
             <div class="page-inner">

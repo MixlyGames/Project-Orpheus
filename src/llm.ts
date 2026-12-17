@@ -16,8 +16,23 @@ export interface Source {
 }
 
 /** Инструмент, которым сделан шаг ленты. */
-export type ToolKind = "search" | "read_page" | "create_file" | "read_file" | "other";
-
+export type ToolKind =
+  | "search"
+  | "read_page"
+  | "create_file"
+  | "read_file"
+  | "list_files"
+  | "launch_app"
+  | "run_shell"
+  | "open_file"
+  | "run_file"
+  | "delete_file"
+  | "move_file"
+  | "copy_file"
+  | "list_processes"
+  | "kill_process"
+  | "other";
+  
 /** Шаг ленты инструментов над ответом (поиск, файлы, чтение страниц). */
 export interface ToolStep {
   id: string;
@@ -85,9 +100,23 @@ export function parseStep(value: unknown, live: boolean): ToolStep | null {
   const o = value as Record<string, unknown>;
   if (typeof o.id !== "string") return null;
   const kind: ToolKind =
-    o.kind === "search" || o.kind === "read_page" || o.kind === "create_file" || o.kind === "read_file"
+    o.kind === "search" ||
+    o.kind === "read_page" ||
+    o.kind === "create_file" ||
+    o.kind === "read_file" ||
+    o.kind === "list_files" ||
+    o.kind === "launch_app" ||
+    o.kind === "run_shell" ||
+    o.kind === "open_file" ||
+    o.kind === "run_file" ||
+    o.kind === "delete_file" ||
+    o.kind === "move_file" ||
+    o.kind === "copy_file" ||
+    o.kind === "list_processes" ||
+    o.kind === "kill_process"
       ? o.kind
       : "other";
+      
   const status: ToolStep["status"] =
     o.status === "done" || o.status === "failed" ? o.status : live ? "running" : "failed";
   return {

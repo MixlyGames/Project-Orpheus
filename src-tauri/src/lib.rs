@@ -73,7 +73,8 @@ pub fn run() {
             browser::browser_set_channel,
             fs_tools::create_file,
             fs_tools::read_file,
-            fs_tools::list_files
+            fs_tools::list_files,
+            fs_tools::execute_command
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

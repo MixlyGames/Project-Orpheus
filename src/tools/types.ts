@@ -36,3 +36,10 @@ export interface ToolDef {
    */
   run(args: Record<string, unknown>, ctx: ToolContext): Promise<string>;
 }
+
+export interface ToolApprovalRequest {
+  toolName: string;
+  description: string;
+  intent: string;
+  args: Record<string, unknown>;
+}

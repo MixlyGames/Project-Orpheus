@@ -13,6 +13,9 @@ export type TraceBlock = {
 };
 
 /** SVG-иконки по типу инструмента. Инлайн, без файлов и зависимостей. */
+const TERMINAL_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>';
+
 const ICONS: Record<ToolKind, string> = {
   // лупа
   search:
@@ -20,12 +23,18 @@ const ICONS: Record<ToolKind, string> = {
   // глобус
   read_page:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4a13 13 0 0 1 0 16M12 4a13 13 0 0 0 0 16"/></svg>',
-  // терминал
-  create_file:
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>',
-  read_file:
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>',
-  // мозг (CoT)
+  create_file: TERMINAL_ICON,
+  read_file: TERMINAL_ICON,
+  list_files: TERMINAL_ICON,
+  launch_app: TERMINAL_ICON,
+  run_shell: TERMINAL_ICON,
+  open_file: TERMINAL_ICON,
+  run_file: TERMINAL_ICON,
+  delete_file: TERMINAL_ICON,
+  move_file: TERMINAL_ICON,
+  copy_file: TERMINAL_ICON,
+  list_processes: TERMINAL_ICON,
+  kill_process: TERMINAL_ICON,
   other:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-1 5.8A3 3 0 0 0 8 18a3 3 0 0 0 4 0V4.5A2.5 2.5 0 0 0 9 4z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 1 5.8A3 3 0 0 1 16 18a3 3 0 0 1-4 0"/></svg>',
 };
@@ -34,9 +43,19 @@ const ICONS: Record<ToolKind, string> = {
 const LABELS: Record<ToolKind, string> = {
   search: "Поиск в интернете",
   read_page: "Чтение страницы",
-  create_file: "Терминал",
-  read_file: "Терминал",
-  other: "Размышление",
+  create_file: "Создание файла",
+  read_file: "Чтение файла",
+  list_files: "Список файлов",
+  launch_app: "Запуск приложения",
+  run_shell: "Выполнение команды",
+  open_file: "Открытие файла",
+  run_file: "Запуск EXE",
+  delete_file: "Удаление файла",
+  move_file: "Перемещение файла",
+  copy_file: "Копирование файла",
+  list_processes: "Список процессов",
+  kill_process: "Завершение процесса",
+  other: "Действие",
 };
 
 function plural(n: number, one: string, few: string, many: string): string {

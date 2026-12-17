@@ -6,7 +6,7 @@ import {
   type ChatMessage,
   type ToolStep,
 } from "./llm";
-import { getSettings } from "./settings";
+import { getSettings, updateSettings, onSettings, type ThinkingLevel } from "./settings";
 import { describeError, log } from "./log";
 import { createTraceBlock, type TraceBlock } from "./trace";
 import * as store from "./store";
@@ -14,6 +14,8 @@ import { enableShell, initShell, onView, refreshProfile, showView, type ShellHoo
 import { initRail } from "./rail";
 import { renderMarkdown } from "./markdown";
 import { attachmentsView, initAttachments } from "./attach-ui";
+import { setToolApprovalHandler } from "./tools/registry";
+import type { ToolApprovalRequest } from "./tools/types";
 
 // ---------- Элементы ----------
 
@@ -33,9 +35,325 @@ const scroller = byId<HTMLElement>("scroller");
 const thread = byId<HTMLElement>("thread");
 const input = byId<HTMLTextAreaElement>("composer-input");
 const sendBtn = byId<HTMLButtonElement>("send");
+const thinkingControl = byId<HTMLElement>("thinking-control");
+const thinkingRange = byId<HTMLInputElement>("thinking-level");
+const thinkingCurrent = byId<HTMLElement>("thinking-current");
+const thinkingWarning = byId<HTMLElement>("thinking-warning");
+const thinkingToggle = byId<HTMLButtonElement>("thinking-toggle");
+const thinkingPanel = byId<HTMLElement>("thinking-panel");
+
+// ---------- Thinking Level ----------
+
+const THINKING_LEVELS: readonly ThinkingLevel[] = [
+  "normal",
+  "high",
+  "xhigh",
+  "persistent",
+];
+
+const THINKING_LABELS: Record<ThinkingLevel, string> = {
+  normal: "Normal",
+  high: "High",
+  xhigh: "XHigh",
+  persistent: "Persistent",
+};
+
+function renderThinkingLevel(level: ThinkingLevel): void {
+  const index = THINKING_LEVELS.indexOf(level);
+  const safeIndex = index < 0 ? 0 : index;
+
+  thinkingRange.value = String(safeIndex);
+  thinkingRange.setAttribute("aria-valuetext", THINKING_LABELS[level]);
+
+  thinkingCurrent.textContent = THINKING_LABELS[level];
+  thinkingControl.dataset.level = level;
+
+  thinkingControl.style.setProperty(
+    "--thinking-progress",
+    `${(safeIndex / 3) * 100}%`,
+  );
+
+  thinkingWarning.hidden = level !== "persistent";
+}
+
+// Закрытие панели
+function closeThinkingPanel(): void {
+  thinkingToggle.setAttribute("aria-expanded", "false");
+}
+
+// Открытие и закрытие по кнопке
+thinkingToggle.addEventListener("click", () => {
+  const isOpen = thinkingToggle.getAttribute("aria-expanded") === "true";
+
+  thinkingToggle.setAttribute("aria-expanded", String(!isOpen));
+});
+
+// Закрытие при клике за пределами Thinking Control
+document.addEventListener("click", (event) => {
+  const target = event.target;
+
+  if (!(target instanceof Node)) return;
+
+  if (!thinkingControl.contains(target)) {
+    closeThinkingPanel();
+  }
+});
+
+// Закрытие при начале ввода текста
+input.addEventListener("input", () => {
+  closeThinkingPanel();
+});
+
+// Закрытие клавишей Escape
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    closeThinkingPanel();
+  }
+});
+
+// Изменение уровня размышления
+thinkingRange.addEventListener("input", () => {
+  const index = Math.max(0, Math.min(3, Number(thinkingRange.value)));
+
+  updateSettings({
+    thinkingLevel: THINKING_LEVELS[index],
+  });
+});
+
+// Обновление интерфейса при изменении настроек
+onSettings((settings) => {
+  renderThinkingLevel(settings.thinkingLevel);
+});
+
+renderThinkingLevel(getSettings().thinkingLevel);
+
 
 // Скрепка: кнопка, полоска превью, вставка из буфера и перетаскивание (src/attach-ui.ts).
 const attach = initAttachments({ chatEl, input, onChange: () => updateUi() });
+
+const accessSelect = document.createElement("select");
+accessSelect.className = "tool-access";
+accessSelect.title = "Уровень доступа Орфеи";
+accessSelect.setAttribute("aria-label", "Уровень доступа Орфеи");
+
+const accessOptions = [
+  { value: "safe", label: "Безопасный" },
+  { value: "restricted", label: "Ограниченный" },
+  { value: "expanded", label: "Расширенный" },
+];
+
+for (const option of accessOptions) {
+  const element = document.createElement("option");
+  element.value = option.value;
+  element.textContent = option.label;
+  accessSelect.append(element);
+}
+
+try {
+  const saved = localStorage.getItem("orpheus.access.level");
+  if (accessOptions.some((option) => option.value === saved)) {
+    accessSelect.value = saved!;
+  }
+} catch {
+  accessSelect.value = "safe";
+}
+
+accessSelect.addEventListener("change", () => {
+  try {
+    localStorage.setItem("orpheus.access.level", accessSelect.value);
+  } catch {
+    // Настройка останется действовать до перезапуска.
+  }
+});
+
+byId<HTMLButtonElement>("attach-btn").after(accessSelect);
+
+function createApprovalElement(
+  tag: string,
+  className: string,
+  text?: string,
+): HTMLElement {
+  const element = document.createElement(tag);
+  element.className = className;
+
+  if (text !== undefined) {
+    element.textContent = text;
+  }
+
+  return element;
+}
+
+const approvalOverlay = createApprovalElement(
+  "div",
+  "tool-approval-overlay",
+);
+
+approvalOverlay.hidden = true;
+
+const approvalDialog = createApprovalElement(
+  "section",
+  "tool-approval-dialog",
+);
+
+approvalDialog.setAttribute("role", "dialog");
+approvalDialog.setAttribute("aria-modal", "true");
+approvalDialog.setAttribute("aria-labelledby", "tool-approval-title");
+
+const approvalTitle = createApprovalElement(
+  "h2",
+  "tool-approval-title",
+  "Что модель хочет сделать",
+);
+approvalTitle.id = "tool-approval-title";
+
+const approvalTool = createApprovalElement(
+  "p",
+  "tool-approval-tool",
+);
+
+const approvalIntentLabel = createApprovalElement(
+  "p",
+  "tool-approval-label",
+  "Объяснение модели — не гарантия безопасности:",
+);
+
+const approvalIntent = createApprovalElement(
+  "p",
+  "tool-approval-intent",
+);
+
+const approvalPayloadLabel = createApprovalElement(
+  "p",
+  "tool-approval-label",
+  "Точные параметры действия:",
+);
+
+const approvalPayload = document.createElement("pre");
+approvalPayload.className = "tool-approval-payload";
+
+const approvalButtons = createApprovalElement(
+  "div",
+  "tool-approval-buttons",
+);
+
+const rejectButton = createApprovalElement(
+  "button",
+  "tool-approval-reject",
+  "Отклонить",
+) as HTMLButtonElement;
+
+rejectButton.type = "button";
+
+const approveButton = createApprovalElement(
+  "button",
+  "tool-approval-approve",
+  "Разрешить",
+) as HTMLButtonElement;
+
+approveButton.type = "button";
+
+approvalButtons.append(rejectButton, approveButton);
+
+approvalDialog.append(
+  approvalTitle,
+  approvalTool,
+  approvalIntentLabel,
+  approvalIntent,
+  approvalPayloadLabel,
+  approvalPayload,
+  approvalButtons,
+);
+
+approvalOverlay.append(approvalDialog);
+
+const chatBody = chatEl.querySelector<HTMLElement>(".chat-body");
+
+if (!chatBody) {
+  throw new Error("Не найден контейнер .chat-body для подтверждения инструментов");
+}
+
+chatBody.append(approvalOverlay);
+
+function requestToolApproval(
+  request: ToolApprovalRequest,
+  signal: AbortSignal,
+): Promise<boolean> {
+  if (signal.aborted) {
+    return Promise.reject(
+      new DOMException("Действие отменено.", "AbortError"),
+    );
+  }
+
+  // Даже при расширенном доступе разрешены только заранее известные
+  // инструменты чтения. Создание файлов всегда требует подтверждения.
+  const readOnlyTools = [
+    "web_search",
+    "read_page",
+    "read_file",
+    "list_files",
+  ];
+
+  if (
+    accessSelect.value === "restricted" &&
+    ["web_search", "read_page"].includes(request.toolName)
+  ) {
+    return Promise.resolve(true);
+  }
+
+  if (
+    accessSelect.value === "expanded" &&
+    readOnlyTools.includes(request.toolName)
+  ) {
+    return Promise.resolve(true);
+  }
+
+  return new Promise<boolean>((resolve, reject) => {
+    let settled = false;
+
+    const finish = (approved: boolean): void => {
+      if (settled) return;
+      settled = true;
+
+      signal.removeEventListener("abort", onAbort);
+      approvalOverlay.hidden = true;
+
+      resolve(approved);
+    };
+
+    const onAbort = (): void => {
+      if (settled) return;
+      settled = true;
+
+      signal.removeEventListener("abort", onAbort);
+      approvalOverlay.hidden = true;
+
+      reject(
+        new DOMException("Действие отменено.", "AbortError"),
+      );
+    };
+
+    approvalTool.textContent = `Инструмент: ${request.toolName}`;
+
+    approvalIntent.textContent =
+      request.intent.trim() ||
+      "Модель не предоставила объяснение. Проверь параметры действия самостоятельно.";
+
+    // Показываем реальные аргументы, которые получит инструмент.
+    approvalPayload.textContent = JSON.stringify(
+      request.args,
+      null,
+      2,
+    );
+
+    rejectButton.onclick = () => finish(false);
+    approveButton.onclick = () => finish(true);
+
+    signal.addEventListener("abort", onAbort, { once: true });
+
+    approvalOverlay.hidden = false;
+    approveButton.focus();
+  });
+}
 
 // ---------- Состояние ----------
 
@@ -405,6 +723,9 @@ onView((v) => {
 
 export function initChat(h: ChatHooks): void {
   hooks = h;
+
+  setToolApprovalHandler(requestToolApproval);
+
   initShell(h);
   initRail();
   renderThread();

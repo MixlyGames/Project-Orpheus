@@ -22,9 +22,9 @@
    чтобы не сдвигать чат: чат всегда по центру раздела. */
 .agent {
   position: absolute;
-  right: 30px;
-  bottom: 40px;
-  width: 224px;
+  right: 1px;  /* было 30px */
+  bottom: 24px; /* было 40px */
+  width: 240px;
 }
 
 .agent-view {
@@ -463,8 +463,10 @@ body[data-nav="top"] .chat-head {
 }
 
 .chat.is-empty .composer-wrap {
-  bottom: calc(50% - 78px);
-  zoom: var(--ui-scale, 1); /* крупнее только на стартовом экране; в разговоре поле обычного размера */
+  bottom: calc(50% - 94px);
+  zoom: var(--ui-scale, 1);
+  transform: scale(0.94);
+  transform-origin: center bottom;
 }
 
 .composer {
@@ -796,3 +798,538 @@ body[data-nav="top"] .dock-btn .dock-label {
   font-weight: 600;
 }
 
+
+/* ========================================
+   COMPOSER — ДВУХУРОВНЕВАЯ СТРУКТУРА
+======================================== */
+
+.composer-wrap,
+.composer {
+  overflow: visible;
+  box-sizing: border-box;
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+
+  width: 100%;
+  min-width: 0;
+
+  gap: 0;
+  box-sizing: border-box;
+}
+
+/* Верхний уровень — поле ввода */
+
+.composer-input-area {
+  display: flex;
+  align-items: flex-start;
+
+  width: 100%;
+  min-width: 0;
+
+  padding: 0;
+  margin: 0;
+}
+
+.composer-input-area textarea {
+  display: block;
+
+  width: 100%;
+  min-width: 0;
+  max-height: 180px;
+
+  margin: 0;
+  padding: 4px 8px;
+
+  box-sizing: border-box;
+
+  line-height: 1.4;
+  resize: none;
+  overflow-y: auto;
+}
+
+/* Нижний уровень — панель инструментов */
+
+.composer-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  width: 100%;
+  min-width: 0;
+  min-height: 30px;
+
+  gap: 8px;
+  padding: 0 3px 1px;
+
+  box-sizing: border-box;
+}
+
+.composer-tools-left,
+.composer-tools-right {
+  display: flex;
+  align-items: center;
+
+  min-width: 0;
+  gap: 7px;
+}
+
+.composer-tools-right {
+  margin-left: auto;
+}
+
+.composer-tools-left .attach-btn,
+.composer-tools-right .thinking-control,
+.composer-tools-right .send {
+  flex: 0 0 auto;
+}
+
+/* Кнопка прикрепления */
+
+.composer-tools-left .attach-btn {
+  flex: 0 0 auto;
+}
+
+/* Thinking Level */
+
+.composer-tools-right .thinking-control {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+/* Кнопка отправки */
+
+.composer-tools-right .send {
+  flex: 0 0 auto;
+}
+
+
+/* ========================================
+   THINKING LEVEL
+======================================== */
+
+.thinking-control {
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.thinking-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+
+  padding: 6px 8px;
+
+  border: 1px solid transparent;
+  border-radius: 9px;
+
+  background: transparent;
+  color: var(--fg);
+
+  font: inherit;
+  font-size: 0.76rem;
+  line-height: 1.2;
+
+  white-space: nowrap;
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.thinking-toggle:hover,
+.thinking-toggle[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.thinking-model {
+  color: var(--fg);
+  opacity: 0.78;
+  font-weight: 550;
+}
+
+.thinking-current {
+  font-weight: 700;
+  transition: color 0.2s ease;
+}
+
+
+/* ========================================
+   ЦВЕТА РЕЖИМОВ
+======================================== */
+
+.thinking-control[data-level="normal"] .thinking-current {
+  color: #a1a1aa;
+}
+
+.thinking-control[data-level="high"] .thinking-current {
+  color: #65a9ff;
+}
+
+.thinking-control[data-level="xhigh"] .thinking-current {
+  color: #b58aff;
+}
+
+.thinking-control[data-level="persistent"] .thinking-current {
+  color: #ff5555;
+}
+
+.thinking-control[data-level="persistent"] .thinking-toggle {
+  background: rgba(255, 55, 55, 0.055);
+  border-color: rgba(255, 55, 55, 0.17);
+}
+
+
+/* ========================================
+   ВЫПАДАЮЩАЯ ПАНЕЛЬ
+======================================== */
+
+.thinking-panel {
+  position: absolute;
+  z-index: 1000;
+
+  right: 0;
+  bottom: calc(100% + 10px);
+
+  width: 230px;
+  box-sizing: border-box;
+  padding: 12px;
+
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+
+  background: rgba(15, 18, 30, 0.94);
+
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+
+  box-shadow:
+    0 12px 35px rgba(0, 0, 0, 0.3),
+    inset 0 1px rgba(255, 255, 255, 0.035);
+
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+
+  transform: translateY(7px) scale(0.98);
+  transform-origin: bottom right;
+
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease,
+    visibility 0.18s ease,
+    border-color 0.2s ease;
+}
+
+.thinking-toggle[aria-expanded="true"] + .thinking-panel {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+
+/* ========================================
+   ЗАГОЛОВОК ПАНЕЛИ
+======================================== */
+
+.thinking-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  margin-bottom: 9px;
+}
+
+.thinking-title {
+  color: var(--fg);
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+
+/* ========================================
+   ПОЛЗУНОК
+======================================== */
+
+.thinking-range {
+  display: block;
+
+  width: 100%;
+  height: 4px;
+
+  margin: 9px 0;
+
+  cursor: pointer;
+  accent-color: #65a9ff;
+}
+
+.thinking-control[data-level="high"] .thinking-range {
+  accent-color: #65a9ff;
+}
+
+.thinking-control[data-level="xhigh"] .thinking-range {
+  accent-color: #b58aff;
+}
+
+.thinking-control[data-level="persistent"] .thinking-range {
+  accent-color: #ff4545;
+}
+
+
+/* ========================================
+   ПОДПИСИ УРОВНЕЙ
+======================================== */
+
+.thinking-scale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 4px;
+
+  color: var(--fg);
+  opacity: 0.58;
+
+  font-size: 0.62rem;
+  line-height: 1.3;
+}
+
+
+/* ========================================
+   ПРЕДУПРЕЖДЕНИЯ
+======================================== */
+
+.thinking-note {
+  margin: 8px 0 0;
+
+  color: var(--fg);
+  opacity: 0.48;
+
+  font-size: 0.64rem;
+  line-height: 1.4;
+}
+
+.thinking-warning {
+  margin: 8px 0 0;
+
+  color: #ff7777;
+
+  font-size: 0.66rem;
+  line-height: 1.4;
+}
+
+
+/* ========================================
+   PERSISTENT
+======================================== */
+
+.thinking-skull {
+  display: none;
+
+  color: #ff4545;
+  font-size: 1rem;
+}
+
+.thinking-control[data-level="persistent"] .thinking-skull {
+  display: inline-block;
+}
+
+.thinking-control[data-level="persistent"] .thinking-panel {
+  border-color: rgba(255, 55, 55, 0.3);
+
+  box-shadow:
+    0 12px 35px rgba(0, 0, 0, 0.35),
+    0 0 18px rgba(255, 35, 35, 0.07);
+}
+
+.thinking-control[data-level="persistent"] .thinking-title {
+  color: #ff6666;
+}
+
+
+/* ========================================
+   УЗКИЕ ЭКРАНЫ
+======================================== */
+
+@media (max-width: 600px) {
+
+  .composer {
+    gap: 1px;
+  }
+
+  .composer-input-area textarea {
+    padding: 7px 9px;
+  }
+
+  .composer-toolbar {
+    min-height: 32px;
+    gap: 5px;
+  }
+
+  .composer-tools-left,
+  .composer-tools-right {
+    gap: 5px;
+  }
+
+  .thinking-toggle {
+    gap: 4px;
+    padding: 6px;
+    font-size: 0.69rem;
+  }
+
+  .thinking-panel {
+    width: min(230px, calc(100vw - 32px));
+  }
+
+  .thinking-model {
+    max-width: 105px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Уровень доступа рядом со скрепкой */
+.tool-access {
+  flex: none;
+  max-width: 126px;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid rgba(var(--fg-rgb), 0.16);
+  border-radius: 10px;
+  background: var(--glass);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+  outline: none;
+}
+
+.tool-access:focus-visible {
+  border-color: var(--text);
+}
+
+.tool-approval-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  background: transparent;
+  pointer-events: none;
+}
+
+.tool-approval-overlay[hidden] {
+  display: none;
+}
+
+.tool-approval-dialog {
+  pointer-events: auto;
+  width: min(560px, 100%);
+  max-height: min(70vh, 620px);
+  overflow-y: auto;
+  margin-bottom: 90px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel, #202124);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 35%);
+}
+
+.tool-approval-title {
+  margin: 0 0 18px;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.tool-approval-tool {
+  margin: 0 0 18px;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.tool-approval-label {
+  margin: 16px 0 7px;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.tool-approval-intent {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.tool-approval-payload {
+  max-height: 260px;
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.16);
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tool-approval-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.tool-approval-buttons button {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.tool-approval-reject {
+  background: transparent;
+  color: var(--text);
+}
+
+.tool-approval-approve {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.tool-approval-buttons button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+@media (max-width: 520px) {
+  .tool-access {
+    max-width: 104px;
+    font-size: 0.66rem;
+  }
+
+  .tool-approval-dialog {
+    padding: 18px;
+  }
+}

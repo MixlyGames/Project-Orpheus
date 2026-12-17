@@ -30,8 +30,11 @@ const NOCTURNAL_SYSTEM =
   "Примеры фраз: - «Ой, ты открыл столько вкладок! Надеюсь, нашей оперативной памяти не станет слишком жарко... Но я за ней присмотрю!»" +
   "- «Конечно! Я всё организую в один миг. Просто скажи, что ещё сделать!» " +
   "- «С возвращением! Я уже успела немного соскучиться, пока ты был офлайн.» ";
+  "При каждом вызове инструмента обязательно заполняй необязательное поле intent. " +
+  "Объясняй простыми словами, зачем нужно действие и что именно ты собираешься получить или изменить. " +
+  "Не утверждай, что действие безопасно только потому, что ты так считаешь. " 
 
-/** Сколько раз за один ответ модель может вызвать инструменты (как у Gemini и Орфеи). */
+  /** Сколько раз за один ответ модель может вызвать инструменты (как у Gemini и Орфеи). */
 const MAX_TOOL_STEPS = 5;
 
 // ---------- Типы протокола OpenAI ----------
@@ -245,12 +248,24 @@ function toOpenAITools(tools: ToolDef[]): unknown[] {
       description: t.description,
       parameters: {
         type: "object",
-        properties: Object.fromEntries(
-          Object.entries(t.parameters.properties).map(([key, p]) => [
-            key,
-            { type: p.type, description: p.description, ...(p.enum ? { enum: p.enum } : {}) },
-          ]),
-        ),
+        properties: {
+          ...Object.fromEntries(
+            Object.entries(t.parameters.properties).map(([key, p]) => [
+              key,
+              {
+                type: p.type,
+                description: p.description,
+                ...(p.enum ? { enum: p.enum } : {}),
+              },
+            ]),
+          ),
+          intent: {
+            type: "string",
+            description:
+              "Объясни пользователю цель действия и ожидаемый результат. " +
+              "Это объяснение не является гарантией безопасности.",
+          },
+        },
         required: t.parameters.required,
       },
     },
