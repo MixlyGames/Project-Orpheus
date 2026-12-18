@@ -16,6 +16,7 @@ import { renderMarkdown } from "./markdown";
 import { attachmentsView, initAttachments } from "./attach-ui";
 import { setToolApprovalHandler } from "./tools/registry";
 import type { ToolApprovalRequest } from "./tools/types";
+import { mountDropdown } from "./ui/dropdown";
 
 // ---------- Элементы ----------
 
@@ -131,42 +132,65 @@ renderThinkingLevel(getSettings().thinkingLevel);
 // Скрепка: кнопка, полоска превью, вставка из буфера и перетаскивание (src/attach-ui.ts).
 const attach = initAttachments({ chatEl, input, onChange: () => updateUi() });
 
-const accessSelect = document.createElement("select");
-accessSelect.className = "tool-access";
-accessSelect.title = "Уровень доступа Орфеи";
-accessSelect.setAttribute("aria-label", "Уровень доступа Орфеи");
-
 const accessOptions = [
-  { value: "safe", label: "Безопасный" },
-  { value: "restricted", label: "Ограниченный" },
-  { value: "expanded", label: "Расширенный" },
+  {
+    id: "safe",
+    label: "Безопасный",
+    sub: "Подтверждение действий",
+  },
+  {
+    id: "restricted",
+    label: "Ограниченный",
+    sub: "Автоматически — поиск и чтение страниц",
+  },
+  {
+    id: "expanded",
+    label: "Расширенный",
+    sub: "Автоматически — инструменты чтения",
+  },
+  {
+    id: "brave",
+    label: "Полный доступ",
+    sub: "Brave Mode — без запросов подтверждения",
+  },
 ];
 
-for (const option of accessOptions) {
-  const element = document.createElement("option");
-  element.value = option.value;
-  element.textContent = option.label;
-  accessSelect.append(element);
-}
+type AccessLevel = (typeof accessOptions)[number]["id"];
+
+let accessLevel: AccessLevel = "safe";
 
 try {
   const saved = localStorage.getItem("orpheus.access.level");
-  if (accessOptions.some((option) => option.value === saved)) {
-    accessSelect.value = saved!;
+  if (accessOptions.some((option) => option.id === saved)) {
+    accessLevel = saved as AccessLevel;
   }
 } catch {
-  accessSelect.value = "safe";
+  // Остаёмся в безопасном режиме.
 }
 
-accessSelect.addEventListener("change", () => {
-  try {
-    localStorage.setItem("orpheus.access.level", accessSelect.value);
-  } catch {
-    // Настройка останется действовать до перезапуска.
-  }
+const accessHost = document.createElement("div");
+accessHost.className = "tool-access-dropdown tool-access-dropdown--chat";
+
+const accessDropdown = mountDropdown(accessHost, {
+  ariaLabel: "Режим доступа Орфеи",
+  options: accessOptions,
+  value: accessLevel,
+  onChange: (id) => {
+    accessLevel = id as AccessLevel;
+    accessHost.dataset.mode = accessLevel;
+
+    try {
+      localStorage.setItem("orpheus.access.level", accessLevel);
+    } catch {
+      // Настройка действует до перезапуска.
+    }
+  },
 });
 
-byId<HTMLButtonElement>("attach-btn").after(accessSelect);
+accessHost.dataset.mode = accessLevel;
+
+byId<HTMLButtonElement>("attach-btn").after(accessHost);
+
 
 function createApprovalElement(
   tag: string,
@@ -176,103 +200,126 @@ function createApprovalElement(
   const element = document.createElement(tag);
   element.className = className;
 
-  if (text !== undefined) {
-    element.textContent = text;
-  }
+  if (text !== undefined) element.textContent = text;
 
   return element;
 }
 
-const approvalOverlay = createApprovalElement(
+// Разрешения «до конца чата» хранятся только в памяти.
+const approvedInThisChat = new Set<string>();
+
+const approvalCard = createApprovalElement("section", "tool-approval-card");
+approvalCard.setAttribute("aria-label", "Запрос разрешения на действие");
+
+const approvalHeader = createApprovalElement("div", "tool-approval-header");
+
+const approvalHeaderIcon = createApprovalElement(
+  "span",
+  "tool-approval-header-icon",
+  "⌘",
+);
+
+const approvalHeaderLabel = createApprovalElement(
+  "span",
+  "tool-approval-header-label",
+  "Действие",
+);
+
+approvalHeader.append(approvalHeaderIcon, approvalHeaderLabel);
+
+const approvalActionTitle = createApprovalElement(
   "div",
-  "tool-approval-overlay",
-);
-
-approvalOverlay.hidden = true;
-
-const approvalDialog = createApprovalElement(
-  "section",
-  "tool-approval-dialog",
-);
-
-approvalDialog.setAttribute("role", "dialog");
-approvalDialog.setAttribute("aria-modal", "true");
-approvalDialog.setAttribute("aria-labelledby", "tool-approval-title");
-
-const approvalTitle = createApprovalElement(
-  "h2",
-  "tool-approval-title",
-  "Что модель хочет сделать",
-);
-approvalTitle.id = "tool-approval-title";
-
-const approvalTool = createApprovalElement(
-  "p",
-  "tool-approval-tool",
-);
-
-const approvalIntentLabel = createApprovalElement(
-  "p",
-  "tool-approval-label",
-  "Объяснение модели — не гарантия безопасности:",
-);
-
-const approvalIntent = createApprovalElement(
-  "p",
-  "tool-approval-intent",
-);
-
-const approvalPayloadLabel = createApprovalElement(
-  "p",
-  "tool-approval-label",
-  "Точные параметры действия:",
+  "tool-approval-action-title",
 );
 
 const approvalPayload = document.createElement("pre");
 approvalPayload.className = "tool-approval-payload";
 
-const approvalButtons = createApprovalElement(
+const approvalActions = createApprovalElement(
   "div",
-  "tool-approval-buttons",
+  "tool-approval-actions",
 );
 
-const rejectButton = createApprovalElement(
+const approvalReject = createApprovalElement(
   "button",
   "tool-approval-reject",
   "Отклонить",
 ) as HTMLButtonElement;
+approvalReject.type = "button";
 
-rejectButton.type = "button";
-
-const approveButton = createApprovalElement(
-  "button",
-  "tool-approval-approve",
-  "Разрешить",
-) as HTMLButtonElement;
-
-approveButton.type = "button";
-
-approvalButtons.append(rejectButton, approveButton);
-
-approvalDialog.append(
-  approvalTitle,
-  approvalTool,
-  approvalIntentLabel,
-  approvalIntent,
-  approvalPayloadLabel,
-  approvalPayload,
-  approvalButtons,
+const approvalSplit = createApprovalElement(
+  "div",
+  "tool-approval-split",
 );
 
-approvalOverlay.append(approvalDialog);
+const approvalApprove = createApprovalElement(
+  "button",
+  "tool-approval-approve",
+  "Разрешить один раз",
+) as HTMLButtonElement;
+approvalApprove.type = "button";
 
-const chatBody = chatEl.querySelector<HTMLElement>(".chat-body");
+const approvalMenuToggle = createApprovalElement(
+  "button",
+  "tool-approval-menu-toggle",
+  "⌄",
+) as HTMLButtonElement;
+approvalMenuToggle.type = "button";
+approvalMenuToggle.setAttribute("aria-label", "Другие варианты разрешения");
+approvalMenuToggle.setAttribute("aria-expanded", "false");
 
-if (!chatBody) {
-  throw new Error("Не найден контейнер .chat-body для подтверждения инструментов");
+const approvalMenu = createApprovalElement(
+  "div",
+  "tool-approval-menu",
+);
+approvalMenu.hidden = true;
+
+const approvalChatOption = createApprovalElement(
+  "button",
+  "tool-approval-menu-option",
+  "Разрешить в этом чате",
+) as HTMLButtonElement;
+approvalChatOption.type = "button";
+
+approvalMenu.append(approvalChatOption);
+approvalSplit.append(approvalApprove, approvalMenuToggle, approvalMenu);
+approvalActions.append(approvalReject, approvalSplit);
+
+const approvalWhy = document.createElement("details");
+approvalWhy.className = "tool-approval-why";
+
+const approvalWhySummary = document.createElement("summary");
+approvalWhySummary.textContent = "Почему Орфея спрашивает?";
+
+const approvalWhyText = createApprovalElement(
+  "p",
+  "tool-approval-why-text",
+);
+
+approvalWhy.append(approvalWhySummary, approvalWhyText);
+
+approvalCard.append(
+  approvalHeader,
+  approvalActionTitle,
+  approvalPayload,
+  approvalActions,
+  approvalWhy,
+);
+
+let closeApprovalMenu = (): void => {};
+
+function setApprovalMenuOpen(open: boolean): void {
+  approvalMenu.hidden = !open;
+  approvalMenuToggle.setAttribute("aria-expanded", String(open));
 }
 
-chatBody.append(approvalOverlay);
+closeApprovalMenu = () => setApprovalMenuOpen(false);
+
+approvalMenuToggle.addEventListener("click", () => {
+  setApprovalMenuOpen(approvalMenu.hidden !== false);
+});
+
+type ApprovalChoice = "once" | "chat";
 
 function requestToolApproval(
   request: ToolApprovalRequest,
@@ -284,8 +331,16 @@ function requestToolApproval(
     );
   }
 
-  // Даже при расширенном доступе разрешены только заранее известные
-  // инструменты чтения. Создание файлов всегда требует подтверждения.
+  // Brave Mode убирает только диалог подтверждения.
+  // Ограничения самих инструментов и Rust-команд остаются в силе.
+  if (accessLevel === "brave") {
+    return Promise.resolve(true);
+  }
+
+  if (approvedInThisChat.has(request.toolName)) {
+    return Promise.resolve(true);
+  }
+
   const readOnlyTools = [
     "web_search",
     "read_page",
@@ -294,14 +349,14 @@ function requestToolApproval(
   ];
 
   if (
-    accessSelect.value === "restricted" &&
+    accessLevel === "restricted" &&
     ["web_search", "read_page"].includes(request.toolName)
   ) {
     return Promise.resolve(true);
   }
 
   if (
-    accessSelect.value === "expanded" &&
+    accessLevel === "expanded" &&
     readOnlyTools.includes(request.toolName)
   ) {
     return Promise.resolve(true);
@@ -310,50 +365,66 @@ function requestToolApproval(
   return new Promise<boolean>((resolve, reject) => {
     let settled = false;
 
-    const finish = (approved: boolean): void => {
+    const finish = (approved: boolean, choice: ApprovalChoice = "once") => {
       if (settled) return;
       settled = true;
 
       signal.removeEventListener("abort", onAbort);
-      approvalOverlay.hidden = true;
+      approvalCard.remove();
+      closeApprovalMenu();
+
+      if (approved && choice === "chat") {
+        approvedInThisChat.add(request.toolName);
+      }
 
       resolve(approved);
     };
 
-    const onAbort = (): void => {
+    const onAbort = () => {
       if (settled) return;
       settled = true;
 
       signal.removeEventListener("abort", onAbort);
-      approvalOverlay.hidden = true;
+      approvalCard.remove();
+      closeApprovalMenu();
 
       reject(
         new DOMException("Действие отменено.", "AbortError"),
       );
     };
 
-    approvalTool.textContent = `Инструмент: ${request.toolName}`;
+    approvalActionTitle.textContent =
+      `Выполнить инструмент: ${request.toolName}`;
 
-    approvalIntent.textContent =
-      request.intent.trim() ||
-      "Модель не предоставила объяснение. Проверь параметры действия самостоятельно.";
-
-    // Показываем реальные аргументы, которые получит инструмент.
     approvalPayload.textContent = JSON.stringify(
       request.args,
       null,
       2,
     );
 
-    rejectButton.onclick = () => finish(false);
-    approveButton.onclick = () => finish(true);
+    approvalWhyText.textContent =
+      request.intent.trim() ||
+      "Модель не предоставила объяснение. Проверь название инструмента и параметры действия перед разрешением.";
+
+    approvalReject.onclick = () => finish(false);
+    approvalApprove.onclick = () => finish(true);
+    approvalChatOption.onclick = () => finish(true, "chat");
 
     signal.addEventListener("abort", onAbort, { once: true });
 
-    approvalOverlay.hidden = false;
-    approveButton.focus();
+    closeApprovalMenu();
+    approvalWhy.open = false;
+
+    thread.append(approvalCard);
+    approvalCard.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
+
+    approvalApprove.focus();
   });
 }
+
 
 // ---------- Состояние ----------
 
@@ -550,6 +621,11 @@ function renderThread(): void {
 // Открытый чат сменился (из истории, «Новый чат», удаление): перерисовываем.
 store.subscribe((e) => {
   if (e !== "active") return;
+
+  approvedInThisChat.clear();
+  closeApprovalMenu();
+  accessDropdown.close();
+
   stop();
   renderThread();
 });

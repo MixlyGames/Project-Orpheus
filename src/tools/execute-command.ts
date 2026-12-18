@@ -1,48 +1,69 @@
+
 import { invoke } from "@tauri-apps/api/core";
 import type { ToolDef } from "./types";
 import type { ToolKind } from "../llm";
 
 const TITLES: Record<string, string> = {
   launch_app: "Запуск приложения",
-  run_shell: "Выполнение команды",
+  open_url: "Открытие ссылки",
   open_file: "Открытие файла",
-  run_file: "Запуск EXE",
-  delete_file: "Удаление файла",
+  open_folder: "Открытие папки",
+  get_system_info: "Информация о системе",
+  get_cpu_usage: "Загрузка процессора",
+  get_memory_info: "Информация о памяти",
+  get_disk_info: "Информация о дисках",
+  get_network_info: "Информация о сети",
+  list_processes: "Список процессов",
   move_file: "Перемещение файла",
   copy_file: "Копирование файла",
-  list_processes: "Список процессов",
-  kill_process: "Завершение процесса",
 };
 
-function buildDetail(operation: string, args: Record<string, unknown>): string | undefined {
-  const a = args as Record<string, unknown>;
-  if (operation === "launch_app" && typeof a.app_name === "string") return a.app_name;
-  if (operation === "run_shell" && typeof a.app_name === "string") return a.app_name;
-  if (operation === "kill_process") {
-    if (typeof a.process === "string") return a.process;
-    if (typeof a.app_name === "string") return a.app_name;
+function buildDetail(
+  operation: string,
+  args: Record<string, unknown>,
+): string | undefined {
+  if (operation === "launch_app" && typeof args.app_name === "string") {
+    return args.app_name;
   }
-  if (typeof a.path === "string") {
-    return typeof a.root === "string" ? `${a.root}\\${a.path}` : a.path;
+
+  if (operation === "open_url" && typeof args.app_name === "string") {
+    return args.app_name;
   }
+
+  if (typeof args.path === "string") {
+    return typeof args.root === "string"
+      ? `${args.root}\\${args.path}`
+      : args.path;
+  }
+
   return undefined;
 }
 
 export const executeCommandTool: ToolDef = {
   name: "execute_command",
+
   description:
-    "Универсальная команда для управления ЛОКАЛЬНЫМ компьютером. " +
-    "Используй для: запуска приложений, выполнения cmd/powershell команд " +
-    "(systeminfo, ipconfig, dir, tasklist, get-process и т.п.), " +
-    "файловых операций (удалить, переместить, скопировать, открыть), " +
-    "управления процессами. " +
-    "НЕ используй для поиска в интернете — для этого есть web_search. " +
-    "Операции: launch_app, run_shell, open_file, run_file, delete_file, " +
-    "move_file, copy_file, list_processes, kill_process. " +
-    "Для run_shell команду клади в app_name. " +
-    "Для launch_app имя приложения — в app_name, аргументы — в arguments_json. " +
-    "Для файловых операций путь — в path, целевой путь для move/copy — в target. " +
-    "Для kill_process PID или имя — в process.",
+    "Инструмент управления локальным компьютером Windows. " +
+    "Поддерживаемые операции: " +
+    "launch_app — запуск установленного приложения; " +
+    "open_url — открытие HTTP/HTTPS ссылки в браузере; " +
+    "open_file — открытие файла; " +
+    "open_folder — открытие папки; " +
+    "get_system_info — сведения о Windows и компьютере; " +
+    "get_cpu_usage — загрузка процессора; " +
+    "get_memory_info — сведения о памяти; " +
+    "get_disk_info — сведения о дисках; " +
+    "get_network_info — сведения о сетевых адаптерах; " +
+    "list_processes — список процессов; " +
+    "move_file и copy_file — перемещение и копирование отдельных файлов " +
+    "внутри профиля пользователя. " +
+    "Произвольные команды терминала, PowerShell и cmd НЕ поддерживаются. " +
+    "Удаление файлов, запуск произвольных EXE из профиля и принудительное " +
+    "завершение процессов отключены. " +
+    "Для запуска приложения используй app_name. " +
+    "Для открытия ссылки также используй app_name. " +
+    "Для файловых операций используй path и root. " +
+    "Для перемещения и копирования укажи target.",
 
   parameters: {
     type: "object",
@@ -51,48 +72,51 @@ export const executeCommandTool: ToolDef = {
         type: "string",
         enum: [
           "launch_app",
-          "run_shell",
+          "open_url",
           "open_file",
-          "run_file",
-          "delete_file",
+          "open_folder",
+          "get_system_info",
+          "get_cpu_usage",
+          "get_memory_info",
+          "get_disk_info",
+          "get_network_info",
+          "list_processes",
           "move_file",
           "copy_file",
-          "list_processes",
-          "kill_process",
         ],
-        description: "Что сделать.",
+        description: "Конкретное действие, которое нужно выполнить.",
       },
+
       path: {
         type: "string",
-        description:
-          "Путь к файлу (относительно выбранной папки). Для open_file, run_file, delete_file, move_file, copy_file.",
+        description: "Относительный путь к файлу или папке.",
       },
+
       root: {
         type: "string",
         description:
-          "Подпапка внутри профиля пользователя: Desktop, Documents, Downloads и т.п. Необязательно.",
+          "Папка внутри профиля пользователя, например Desktop, Documents или Downloads.",
       },
+
       app_name: {
         type: "string",
         description:
-          "Имя приложения (для launch_app), команда (для run_shell), или имя процесса (для kill_process).",
+          "Имя установленного приложения для launch_app или HTTP/HTTPS ссылка для open_url.",
       },
+
       arguments_json: {
         type: "string",
         description:
-          'JSON-массив аргументов для launch_app, например ["--new-window"].',
+          "Необязательный JSON-массив аргументов запуска приложения.",
       },
+
       target: {
         type: "string",
         description:
-          "Целевой путь для move_file и copy_file (относительно выбранной папки).",
-      },
-      process: {
-        type: "string",
-        description:
-          "PID или имя процесса для kill_process. Если не указан — берётся app_name.",
+          "Относительный целевой путь для move_file и copy_file.",
       },
     },
+
     required: ["operation"],
   },
 
@@ -101,7 +125,9 @@ export const executeCommandTool: ToolDef = {
       throw new DOMException("Действие отменено.", "AbortError");
     }
 
-    const operation = typeof args.operation === "string" ? args.operation : "";
+    const operation =
+      typeof args.operation === "string" ? args.operation : "";
+
     if (!operation) {
       return "Ошибка: не указана операция.";
     }
@@ -109,7 +135,10 @@ export const executeCommandTool: ToolDef = {
     const id = crypto.randomUUID();
     const kind = operation as ToolKind;
     const title = TITLES[operation] ?? "Действие";
-    const detail = buildDetail(operation, args as Record<string, unknown>);
+    const detail = buildDetail(
+      operation,
+      args as Record<string, unknown>,
+    );
 
     onStep?.({
       id,
@@ -125,11 +154,15 @@ export const executeCommandTool: ToolDef = {
         operation,
         path: typeof args.path === "string" ? args.path : null,
         root: typeof args.root === "string" ? args.root : null,
-        appName: typeof args.app_name === "string" ? args.app_name : null,
+        appName:
+          typeof args.app_name === "string" ? args.app_name : null,
         argumentsJson:
-          typeof args.arguments_json === "string" ? args.arguments_json : null,
-        target: typeof args.target === "string" ? args.target : null,
-        process: typeof args.process === "string" ? args.process : null,
+          typeof args.arguments_json === "string"
+            ? args.arguments_json
+            : null,
+        target:
+          typeof args.target === "string" ? args.target : null,
+        process: null,
       });
 
       if (signal.aborted) {
@@ -147,11 +180,15 @@ export const executeCommandTool: ToolDef = {
 
       return result;
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") {
+      if (
+        error instanceof DOMException &&
+        error.name === "AbortError"
+      ) {
         throw error;
       }
 
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason =
+        error instanceof Error ? error.message : String(error);
 
       onStep?.({
         id,

@@ -124,7 +124,13 @@ export function parseStep(value: unknown, live: boolean): ToolStep | null {
     kind,
     status,
     title: typeof o.title === "string" ? o.title : "",
-    detail: typeof o.detail === "string" ? o.detail : undefined,
+    detail:
+      typeof o.detail === "string" &&
+      o.detail.trim() !== "" &&
+      o.detail.trim() !== "undefined" &&
+      o.detail.trim() !== "null"
+        ? o.detail
+        : undefined,
     sources: parseSources(o.sources),
     reason: typeof o.reason === "string" ? o.reason : undefined,
   };
