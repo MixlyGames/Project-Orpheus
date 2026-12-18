@@ -22,11 +22,10 @@ function buildDetail(
   operation: string,
   args: Record<string, unknown>,
 ): string | undefined {
-  if (operation === "launch_app" && typeof args.app_name === "string") {
-    return args.app_name;
-  }
-
-  if (operation === "open_url" && typeof args.app_name === "string") {
+  if (
+    (operation === "launch_app" || operation === "open_url") &&
+    typeof args.app_name === "string"
+  ) {
     return args.app_name;
   }
 

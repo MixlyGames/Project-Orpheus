@@ -20,21 +20,31 @@ const ICONS: Record<ToolKind, string> = {
   // лупа
   search:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-3.6-3.6"/></svg>',
+
   // глобус
   read_page:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4a13 13 0 0 1 0 16M12 4a13 13 0 0 0 0 16"/></svg>',
+
   create_file: TERMINAL_ICON,
   read_file: TERMINAL_ICON,
   list_files: TERMINAL_ICON,
   launch_app: TERMINAL_ICON,
-  run_shell: TERMINAL_ICON,
+  open_url: TERMINAL_ICON,
   open_file: TERMINAL_ICON,
+  open_folder: TERMINAL_ICON,
+  run_shell: TERMINAL_ICON,
   run_file: TERMINAL_ICON,
   delete_file: TERMINAL_ICON,
   move_file: TERMINAL_ICON,
   copy_file: TERMINAL_ICON,
   list_processes: TERMINAL_ICON,
   kill_process: TERMINAL_ICON,
+  get_system_info: TERMINAL_ICON,
+  get_cpu_usage: TERMINAL_ICON,
+  get_memory_info: TERMINAL_ICON,
+  get_disk_info: TERMINAL_ICON,
+  get_network_info: TERMINAL_ICON,
+
   other:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-1 5.8A3 3 0 0 0 8 18a3 3 0 0 0 4 0V4.5A2.5 2.5 0 0 0 9 4z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 1 5.8A3 3 0 0 1 16 18a3 3 0 0 1-4 0"/></svg>',
 };
@@ -47,14 +57,21 @@ const LABELS: Record<ToolKind, string> = {
   read_file: "Чтение файла",
   list_files: "Список файлов",
   launch_app: "Запуск приложения",
-  run_shell: "Выполнение команды",
+  open_url: "Открытие ссылки",
   open_file: "Открытие файла",
+  open_folder: "Открытие папки",
+  run_shell: "Выполнение команды",
   run_file: "Запуск EXE",
   delete_file: "Удаление файла",
   move_file: "Перемещение файла",
   copy_file: "Копирование файла",
   list_processes: "Список процессов",
   kill_process: "Завершение процесса",
+  get_system_info: "Информация о системе",
+  get_cpu_usage: "Загрузка процессора",
+  get_memory_info: "Использование памяти",
+  get_disk_info: "Информация о дисках",
+  get_network_info: "Информация о сети",
   other: "Действие",
 };
 

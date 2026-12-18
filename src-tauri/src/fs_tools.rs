@@ -1,7 +1,7 @@
-
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use tauri::Manager;
+use tauri_plugin_opener::OpenerExt;
 
 const MAX_CONTENT_BYTES: usize = 256 * 1024;
 const MAX_READ_BYTES: usize = 256 * 1024;
@@ -467,9 +467,8 @@ pub async fn execute_command(
                     return Err("Разрешены только корректные HTTP и HTTPS ссылки".into());
                 }
 
-                Command::new("explorer.exe")
-                    .arg(url)
-                    .spawn()
+                app.opener()
+                    .open_url(url, None::<&str>)
                     .map_err(|e| format!("Не удалось открыть ссылку: {e}"))?;
 
                 Ok(format!("Открыта ссылка: {url}"))
