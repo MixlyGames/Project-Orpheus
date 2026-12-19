@@ -32,7 +32,7 @@ import { initMemoriesDev } from "./memories/dev";
 import { initDevMode } from "./dev";
 import { initModelView } from "./model/view";
 import { initCoreSuppression } from "./core/suppression";
-
+import { initTTSSettings } from "./tts/tts-ui";
 
 // ---------- Разделы ----------
 
@@ -870,7 +870,17 @@ export function initShell(h: ShellHooks): void {
   safeInit("Перенос провайдера", moveAiProvider);
   safeInit("Воспоминания", initMemoriesDev);
   safeInit("Подавление ядра", initCoreSuppression);
+  safeInit("Голос", () => {
+  const root = document.querySelector<HTMLElement>(
+    '.view[data-view="voice"]',
+  );
 
+  if (!root) {
+    throw new Error("Вкладка «Голос» не найдена.");
+  }
+
+  initTTSSettings(root);
+});
   safeInit("Режим разработчика", initDevMode);
   showView("chat");
   window.addEventListener("resize", () => placeThumb(false));

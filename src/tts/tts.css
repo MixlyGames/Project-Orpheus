@@ -1,0 +1,37 @@
+/* ---------- TTS в окне «Модель» ---------- */
+
+.tts-block {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.tts-block[hidden] {
+  display: none;
+}
+
+.tts-block .row-desc.is-ok {
+  color: #5ccf8a;
+}
+
+.tts-block .row-desc.is-error {
+  color: #ff8a8a;
+}
+
+.tts-block textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+.tts-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.tts-warning {
+  color: var(--muted);
+  font-size: 0.82rem;
+  margin: 0 0 12px;
+}

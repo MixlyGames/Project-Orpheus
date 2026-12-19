@@ -423,11 +423,102 @@
             <div class="page-inner">
               <header class="page-head">
                 <h2 class="title title-sm">Голос</h2>
-                <p class="subtitle">Озвучка ответов: ElevenLabs или локальная модель.</p>
+                <p class="subtitle">Озвучка ответов и голосовые функции Орфеи.</p>
               </header>
-              <div class="empty-block">
-                <p class="empty-note">Скоро.</p>
-              </div>
+        
+              <section class="panel tts-block">
+                <h3 class="panel-title">Озвучка</h3>
+        
+                <p class="tts-warning">
+                  API-ключ хранится локально на этом компьютере.
+                </p>
+        
+                <div class="row">
+                  <div class="row-text">
+                    <p class="row-title">Сервис</p>
+                    <p class="row-desc">Выбери движок озвучки.</p>
+                  </div>
+                  <div class="row-field">
+                    <div id="tts-provider-dd"></div>
+                  </div>
+                </div>
+        
+                <div class="row">
+                  <div class="row-text">
+                    <p class="row-title">API-ключ</p>
+                    <p class="row-desc">Ключ выбранного сервиса.</p>
+                  </div>
+                  <div class="row-field">
+                    <input class="input" id="tts-key" type="password" autocomplete="off" placeholder="API key" />
+                    <button class="btn" id="tts-key-toggle" type="button">Показать</button>
+                  </div>
+                </div>
+        
+                <div class="row">
+                  <div class="row-text">
+                    <p class="row-title">Модель</p>
+                    <p class="row-desc">Модель синтеза речи.</p>
+                  </div>
+                  <div class="row-field">
+                    <div id="tts-model-dd"></div>
+                  </div>
+                </div>
+        
+                <div class="row">
+                  <div class="row-text">
+                    <p class="row-title">Поиск голоса</p>
+                    <p class="row-desc">Поиск среди доступных голосов аккаунта.</p>
+                  </div>
+                  <div class="row-field">
+                    <input class="input" id="tts-voice-search" type="search" autocomplete="off"
+                      placeholder="Название голоса..." />
+                  </div>
+                </div>
+        
+                <div class="row">
+                  <div class="row-text">
+                    <p class="row-title">Голос</p>
+                    <p class="row-desc">Выбери голос для озвучки.</p>
+                  </div>
+                  <div class="row-field">
+                    <div id="tts-voice-dd"></div>
+                  </div>
+                </div>
+        
+                <div class="row">
+                  <div class="row-text">
+                    <p class="row-title">Проверка подключения</p>
+                    <p class="row-desc">Загрузить модели и список голосов.</p>
+                  </div>
+                  <button class="btn" id="tts-check" type="button">Обновить</button>
+                </div>
+        
+                <div class="row">
+                  <div class="row-text">
+                    <p class="row-title">Тест озвучки</p>
+                    <p class="row-desc">Проверить выбранный голос.</p>
+                  </div>
+                </div>
+        
+                <textarea class="input" id="tts-test-text" rows="3"
+                  placeholder="Введите текст для проверки озвучки...">Привет! Это проверка голоса Орфеи.</textarea>
+        
+                <div class="tts-actions">
+                  <button class="btn" id="tts-stop" type="button">Остановить</button>
+                  <button class="btn" id="tts-generate" type="button">Прослушать</button>
+                </div>
+        
+                <p class="row-desc" id="tts-status" role="status">
+                  Настрой озвучку и подключи сервис.
+                </p>
+              </section>
+        
+              <section class="panel">
+                <h3 class="panel-title">Голосовое управление</h3>
+                <p class="row-desc">
+                  Здесь позже появятся Push-to-Talk, микрофон и другие голосовые функции.
+                </p>
+              </section>
             </div>
           </div>
         </section>

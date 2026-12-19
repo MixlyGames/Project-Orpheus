@@ -421,7 +421,7 @@ pub async fn execute_command(
     #[cfg(not(target_os = "windows"))]
     {
         let _ = (app, path, root, app_name, arguments_json, target, process);
-        return Err("Орфей поддерживает управление компьютером только в Windows".into());
+        return Err("Орфея поддерживает управление компьютером только в Windows".into());
     }
 
     #[cfg(target_os = "windows")]
