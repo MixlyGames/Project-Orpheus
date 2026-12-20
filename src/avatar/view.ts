@@ -10,6 +10,7 @@ import { looksLikeFbx, packBundle, TEXTURE_EXT } from "./bundle";
 import { mountAvatarDev, unmountAvatarDev } from "./dev";
 import { clearSavedModel, libraryId, loadSavedModel, removeLibraryEntry, saveModel } from "./store";
 import { initAvatarSidebar, rememberModel, showAvatarSidebar, syncAvatarSidebar } from "./sidebar";
+import type { Mouth } from "./lipsync";
 
 const TEXT: Record<
   AvatarMode,
@@ -82,6 +83,10 @@ function ensureEngine(): AvatarEngine | null {
     engine = null;
   }
   return engine;
+}
+
+export function setAvatarMouth(mouth: Mouth | null): void {
+  engine?.setMouth(mouth);
 }
 
 export function renderAvatarView(): void {

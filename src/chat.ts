@@ -17,6 +17,7 @@ import { attachmentsView, initAttachments } from "./attach-ui";
 import { setToolApprovalHandler } from "./tools/registry";
 import type { ToolApprovalRequest } from "./tools/types";
 import { mountDropdown } from "./ui/dropdown";
+import { createTTSStream } from "./tts/stream";
 
 // ---------- Элементы ----------
 
@@ -677,6 +678,8 @@ async function send(raw: string): Promise<void> {
   controller = ctrl;
   updateUi();
 
+  const ttsStream = createTTSStream(ctrl.signal);
+
   // Тексты прошлых ошибок модели не отправляем: это не её реплики.
   const ERROR_MARK = "⚠️ Ошибка: ";
   const history = chat.messages
@@ -732,12 +735,29 @@ async function send(raw: string): Promise<void> {
       const stick = isNearBottom();
       if (!reply.content) bot.collapseTrace(); // ответ пошёл: ленту сворачиваем
       reply.content += chunk;
+      ttsStream?.push(chunk);
       bot.setText(reply.content);
       if (stick) scrollToBottom();
     }
     const seconds = ((performance.now() - startedAt) / 1000).toFixed(1);
     log("chat", "info", `Ответ получен: ${reply.content.length} симв. за ${seconds} с.`);
+    // Дожидаемся, пока очередь TTS озвучит оставшиеся фразы.
+    if (ttsStream) {
+      try {
+        await ttsStream.finish();
+      } catch (error) {
+        if (!ctrl.signal.aborted) {
+          log(
+            "chat",
+            "warn",
+            "Ошибка потоковой озвучки.",
+            describeError(error),
+          );
+        }
+      }
+    }
   } catch (err) {
+    ttsStream?.cancel();
     const aborted = err instanceof DOMException && err.name === "AbortError";
     if (aborted && !timedOut) {
       log("chat", "info", "Ответ остановлен пользователем.");

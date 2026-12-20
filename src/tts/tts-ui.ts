@@ -13,6 +13,7 @@ import {
     type TTSModel,
     type TTSVoice,
 } from "../tts/engine";
+import { setAvatarMouth } from "../avatar/view";
 
 type StatusKind = "idle" | "busy" | "ok" | "error";
 
@@ -313,6 +314,8 @@ export function initTTSSettings(root: HTMLElement): void {
                 : "";
 
         const selectedVoice = customVoiceId || voice;
+        voice = selectedVoice;
+        saveVoice(selectedVoice);
 
         if (!model || !selectedVoice) {
             setStatus(
@@ -340,7 +343,7 @@ export function initTTSSettings(root: HTMLElement): void {
 
             setStatus("busy", "Воспроизвожу аудио…");
 
-            await playLipAudio(audio, () => { });
+            await playLipAudio(audio, setAvatarMouth);
 
             setStatus("ok", "Готово. Воспроизведение завершено.");
         } catch (error) {
