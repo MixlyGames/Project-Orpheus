@@ -1,4 +1,3 @@
-
 #[cfg(target_os = "windows")]
 use base64::{
     engine::general_purpose::STANDARD,
@@ -15,7 +14,25 @@ use windows::{
         GlobalSystemMediaTransportControlsSessionPlaybackStatus as PlaybackStatus,
     },
     Storage::Streams::DataReader,
+    Win32::{
+        Media::Audio::{
+            eMultimedia,
+            eRender,
+            IMMDeviceEnumerator,
+            MMDeviceEnumerator,
+        },
+        System::Com::{
+            CoCreateInstance,
+            CoInitializeEx,
+            CoUninitialize,
+            CLSCTX_ALL,
+            COINIT_MULTITHREADED,
+        },
+    },
 };
+
+#[cfg(target_os = "windows")]
+use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 
 #[derive(Serialize, Clone)]
 pub struct MediaState {
@@ -27,6 +44,10 @@ pub struct MediaState {
     pub duration_ms: i64,
     pub cover_url: Option<String>,
 }
+
+// ======================================
+// ОБЛОЖКА ТРЕКА
+// ======================================
 
 #[cfg(target_os = "windows")]
 async fn get_thumbnail_data_url(
@@ -49,7 +70,6 @@ async fn get_thumbnail_data_url(
     }
 
     let input_stream = stream.GetInputStreamAt(0).ok()?;
-
     let reader = DataReader::CreateDataReader(&input_stream).ok()?;
 
     let loaded = reader
@@ -75,8 +95,7 @@ async fn get_thumbnail_data_url(
         .ok()
         .map(|value| value.to_string())
         .filter(|value| {
-            value.starts_with("image/")
-                && !value.contains(';')
+            value.starts_with("image/") && !value.contains(';')
         })
         .unwrap_or_else(|| "image/jpeg".to_string());
 
@@ -86,6 +105,10 @@ async fn get_thumbnail_data_url(
         STANDARD.encode(&bytes)
     ))
 }
+
+// ======================================
+// ПОЛУЧЕНИЕ СОСТОЯНИЯ МЕДИА
+// ======================================
 
 #[cfg(target_os = "windows")]
 #[tauri::command]
@@ -175,6 +198,10 @@ pub async fn get_media_state() -> Result<Option<MediaState>, String> {
     .map_err(|e| e.to_string())?
 }
 
+// ======================================
+// УПРАВЛЕНИЕ МЕДИА
+// ======================================
+
 #[cfg(target_os = "windows")]
 #[tauri::command]
 pub async fn media_control(action: String) -> Result<bool, String> {
@@ -204,6 +231,10 @@ pub async fn media_control(action: String) -> Result<bool, String> {
     Ok(result)
 }
 
+// ======================================
+// ПЕРЕМЕЩЕНИЕ ПО ТРЕКУ
+// ======================================
+
 #[cfg(target_os = "windows")]
 #[tauri::command]
 pub async fn media_seek(position_ms: i64) -> Result<bool, String> {
@@ -231,4 +262,100 @@ pub async fn media_seek(position_ms: i64) -> Result<bool, String> {
         .map_err(|e| e.to_string())?;
 
     Ok(result)
+}
+
+// ======================================
+// СИСТЕМНАЯ ГРОМКОСТЬ WINDOWS
+// ======================================
+
+#[cfg(target_os = "windows")]
+struct ComGuard;
+
+#[cfg(target_os = "windows")]
+impl Drop for ComGuard {
+    fn drop(&mut self) {
+        unsafe {
+            CoUninitialize();
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn with_audio_endpoint<T>(
+    callback: impl FnOnce(&IAudioEndpointVolume) -> windows::core::Result<T>,
+) -> Result<T, String> {
+    unsafe {
+        // Инициализируем COM на рабочем потоке.
+        let hr = CoInitializeEx(None, COINIT_MULTITHREADED);
+
+        if hr.is_err() {
+            return Err(format!("CoInitializeEx failed: {hr:?}"));
+        }
+
+        // Освобождаем COM при выходе из функции.
+        let _com_guard = ComGuard;
+
+        let enumerator: IMMDeviceEnumerator =
+            CoCreateInstance(
+                &MMDeviceEnumerator,
+                None,
+                CLSCTX_ALL,
+            )
+            .map_err(|e| e.to_string())?;
+
+        // Получаем основное устройство вывода звука.
+        let device = enumerator
+            .GetDefaultAudioEndpoint(eRender, eMultimedia)
+            .map_err(|e| e.to_string())?;
+
+        // Получаем интерфейс управления общей громкостью.
+        let endpoint: IAudioEndpointVolume = device
+            .Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None)
+            .map_err(|e| e.to_string())?;
+
+        callback(&endpoint).map_err(|e| e.to_string())
+    }
+}
+
+// Получить системную громкость: 0–100.
+
+#[cfg(target_os = "windows")]
+#[tauri::command]
+pub async fn get_master_volume() -> Result<f32, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        with_audio_endpoint(|endpoint| {
+            let volume = unsafe {
+                endpoint.GetMasterVolumeLevelScalar()?
+            };
+
+            Ok(volume * 100.0)
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// Установить системную громкость: 0–100.
+
+#[cfg(target_os = "windows")]
+#[tauri::command]
+pub async fn set_master_volume(volume: f32) -> Result<(), String> {
+    if !volume.is_finite() || !(0.0..=100.0).contains(&volume) {
+        return Err("Громкость должна быть от 0 до 100".into());
+    }
+
+    tauri::async_runtime::spawn_blocking(move || {
+        with_audio_endpoint(|endpoint| {
+            unsafe {
+                endpoint.SetMasterVolumeLevelScalar(
+                    volume / 100.0,
+                    std::ptr::null(),
+                )?;
+            }
+
+            Ok(())
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }

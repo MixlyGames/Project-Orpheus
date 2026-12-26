@@ -73,7 +73,7 @@ export function mountIsland(root: HTMLElement) {
             <button class="di-action-btn"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/><path d="M8 21h8"/></svg><span>Голос</span></button>
             <button class="di-action-btn"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18"/><path d="M12 8h4"/></svg><span>Буфер</span></button>
             <button class="di-action-btn"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Полка</span></button>
-            <button class="di-action-btn"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Виджеты</span></button>
+            <button class="di-action-btn"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Плейлист</span></button>
             <button class="di-action-btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>История чатов</span></button>
             <button class="di-action-btn"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M14 4l4 4-8 8H6v-4z"/></svg><span>Новый чат</span></button>
             <button class="di-action-btn"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18"/><circle cx="6" cy="6" r="1"/></svg><span>Открыть Орфею</span></button>
@@ -96,7 +96,8 @@ export function mountIsland(root: HTMLElement) {
   const thumb = segmented.querySelector<HTMLDivElement>(".di-thumb")!;
   const segBtns = segmented.querySelectorAll<HTMLButtonElement>(".di-seg-btn");
 
-  // Часы
+  // ЧАСЫ
+
   const timeEl = root.querySelector<HTMLSpanElement>("#di-time")!;
 
   function updateTime() {
@@ -109,19 +110,106 @@ export function mountIsland(root: HTMLElement) {
   updateTime();
   const clockTimer = window.setInterval(updateTime, 1000);
 
-  // Громкость
-  const volume = root.querySelector<HTMLInputElement>(".di-volume-slider")!;
 
-  function setVolume() {
-    volume.style.setProperty("--val", `${volume.value}%`);
+// ======================================
+// СИСТЕМНАЯ ГРОМКОСТЬ WINDOWS
+// ======================================
+
+const volume = root.querySelector<HTMLInputElement>(
+  ".di-volume-slider"
+);
+
+if (volume) {
+  let volumeTimer: number | undefined;
+  let volumeTouched = false;
+
+  // Последовательная отправка запросов,
+  // чтобы значения не применялись в неправильном порядке.
+  let lastVolumeRequest: Promise<void> = Promise.resolve();
+
+  function setVolumeUI(value: number) {
+    const normalized = Math.max(0, Math.min(100, value));
+
+    volume!.value = String(normalized);
+    volume!.style.setProperty("--val", `${normalized}%`);
   }
 
-  setVolume();
-  volume.addEventListener("input", setVolume);
+  // Получаем текущую громкость Windows.
+  async function loadSystemVolume() {
+    try {
+      const value = await invoke<number>("get_master_volume");
 
-  // Переключатель Чат / Задача
+      // Не перезаписываем положение слайдера,
+      // если пользователь уже начал его двигать.
+      if (!volumeTouched) {
+        setVolumeUI(value);
+      }
+    } catch (error) {
+      console.error(
+        "Не удалось получить системную громкость:",
+        error
+      );
+    }
+  }
+
+  // Отправляем новую громкость в Rust.
+  function applySystemVolume(value: number): Promise<void> {
+    const normalized = Math.max(0, Math.min(100, value));
+
+    lastVolumeRequest = lastVolumeRequest
+      .catch(() => {})
+      .then(async () => {
+        await invoke("set_master_volume", {
+          volume: normalized
+        });
+      })
+      .catch((error) => {
+        console.error(
+          "Не удалось изменить системную громкость:",
+          error
+        );
+      });
+
+    return lastVolumeRequest;
+  }
+
+  // Обновляем интерфейс сразу,
+  // а системную громкость меняем с небольшой задержкой.
+  volume.addEventListener("input", () => {
+    volumeTouched = true;
+
+    const value = Number(volume!.value);
+
+    setVolumeUI(value);
+
+    window.clearTimeout(volumeTimer);
+
+    volumeTimer = window.setTimeout(() => {
+      void applySystemVolume(value);
+    }, 60);
+  });
+
+  // При завершении перемещения применяем последнее значение.
+  volume.addEventListener("change", () => {
+    volumeTouched = true;
+
+    window.clearTimeout(volumeTimer);
+
+    void applySystemVolume(Number(volume!.value));
+  });
+
+  // Загружаем реальную громкость при запуске.
+  void loadSystemVolume();
+}
+
+
+  // ПЕРЕКЛЮЧАТЕЛЬ
+
   function moveThumb() {
-    const active = segmented.querySelector<HTMLButtonElement>(".di-seg-btn.active");
+    const active = segmented.querySelector<HTMLButtonElement>(
+      ".di-seg-btn.active"
+    );
+
     if (!active) return;
 
     const segRect = segmented.getBoundingClientRect();
@@ -144,8 +232,22 @@ export function mountIsland(root: HTMLElement) {
     });
   });
 
-  // Медиаплеер
-  const mediaPanel = root.querySelector<HTMLDivElement>("#di-media-panel")!;
+  // МЕДИАПЛЕЕР
+
+  const mediaPanel = root.querySelector<HTMLDivElement>(
+    "#di-media-panel"
+  )!;
+
+  let currentMedia: MediaState | null = null;
+
+  // Локальная позиция и время последней синхронизации
+  let mediaSyncAt = 0;
+  let localPosition = 0;
+
+  let lastTrackKey = "";
+  let mediaBusy = false;
+  let seekBusy = false;
+  let isScrubbing = false;
 
   function formatTime(ms: number): string {
     const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -169,145 +271,179 @@ export function mountIsland(root: HTMLElement) {
     });
   }
 
+  function getPosition(): number {
+    if (!currentMedia) return 0;
 
-function renderMedia(media: MediaState | null) {
-  if (!media) {
-    mediaPanel.innerHTML = `
-      <div class="di-media-empty">
-        <svg viewBox="0 0 24 24">
-          <path d="M9 18V5l12-2v13"/>
-          <circle cx="6" cy="18" r="3"/>
-          <circle cx="18" cy="16" r="3"/>
-        </svg>
-        <span>Ничего не играет</span>
-      </div>
-    `;
-    return;
+    let position = localPosition;
+
+    if (currentMedia.playing) {
+      position += Date.now() - mediaSyncAt;
+    }
+
+    return Math.min(
+      Math.max(0, position),
+      Math.max(0, currentMedia.duration_ms)
+    );
   }
 
-  const title = escapeHtml(media.title || "Без названия");
-  const artist = escapeHtml(
-    media.artist || media.source || "Неизвестный исполнитель"
-  );
+  // ОБНОВЛЕНИЕ ПРОГРЕССА
 
-  const duration = Math.max(0, media.duration_ms);
-  const position = Math.min(
-    Math.max(0, media.position_ms),
-    duration || media.position_ms
-  );
+  function updateProgressUI() {
+    if (!currentMedia || isScrubbing || seekBusy) return;
 
-  const progress = duration > 0
-    ? (position / duration) * 100
-    : 0;
+    const slider = mediaPanel.querySelector<HTMLInputElement>(
+      ".di-media-seek"
+    );
 
-  const cover = media.cover_url
-    ? `
-      <img
-        src="${media.cover_url}"
-        alt="Обложка видео"
-        class="di-media-cover-img"
-      >
-    `
-    : `
-      <div class="di-media-placeholder">
+    const times = mediaPanel.querySelectorAll<HTMLSpanElement>(
+      ".di-media-times span"
+    );
+
+    if (!slider || !times.length) return;
+
+    const duration = Math.max(0, currentMedia.duration_ms);
+    const position = getPosition();
+
+    const progress = duration > 0
+      ? (position / duration) * 100
+      : 0;
+
+    slider.value = String(position);
+    slider.style.setProperty("--progress", `${progress}%`);
+
+    times[0].textContent = formatTime(position);
+    times[1].textContent = formatTime(duration);
+  }
+
+  // PLAY / PAUSE
+
+  function updatePlayButton(playing: boolean) {
+    const button = mediaPanel.querySelector<HTMLButtonElement>(
+      '[data-action="toggle"]'
+    );
+
+    if (!button) return;
+
+    button.setAttribute(
+      "aria-label",
+      playing ? "Пауза" : "Воспроизвести"
+    );
+
+    button.innerHTML = playing
+      ? `
         <svg viewBox="0 0 24 24">
-          <path d="M9 18V5l12-2v13"/>
-          <circle cx="6" cy="18" r="3"/>
-          <circle cx="18" cy="16" r="3"/>
+          <path d="M8 5h3v14H8z"/>
+          <path d="M15 5h3v14h-3z"/>
         </svg>
-      </div>
-    `;
+      `
+      : `
+        <svg viewBox="0 0 24 24">
+          <path d="m8 5 12 7-12 7z"/>
+        </svg>
+      `;
+  }
 
-  mediaPanel.innerHTML = `
-    <div class="di-media">
+  // ОТОБРАЖЕНИЕ МЕДИА
 
-      <div class="di-media-cover">
-        ${cover}
-      </div>
+  function renderMedia(media: MediaState | null) {
+    if (!media) {
+      currentMedia = null;
+      localPosition = 0;
+      mediaSyncAt = 0;
+      lastTrackKey = "";
 
-      <div class="di-media-info">
-        <div class="di-media-title" title="${title}">
-          ${title}
+      mediaPanel.innerHTML = `
+        <div class="di-media-empty">
+          <svg viewBox="0 0 24 24">
+            <path d="M9 18V5l12-2v13"/>
+            <circle cx="6" cy="18" r="3"/>
+            <circle cx="18" cy="16" r="3"/>
+          </svg>
+          <span>Ничего не играет</span>
         </div>
+      `;
 
-        <div class="di-media-artist" title="${artist}">
-          ${artist}
-        </div>
+      return;
+    }
 
-        <div class="di-media-progress">
-          <input
-            class="di-media-seek"
-            type="range"
-            min="0"
-            max="${duration}"
-            value="${position}"
-            step="1000"
-            style="--progress: ${progress}%"
-            ${duration <= 0 ? "disabled" : ""}
-          >
+    const trackKey = [
+      media.title,
+      media.artist,
+      media.source,
+      media.duration_ms,
+      media.cover_url
+    ].join("|");
 
-          <div class="di-media-times">
-            <span>${formatTime(position)}</span>
-            <span>${formatTime(duration)}</span>
-          </div>
-        </div>
+    const now = Date.now();
 
-        <div class="di-media-controls">
+    // Если это тот же трек, не пересоздаём HTML
+    if (trackKey === lastTrackKey && currentMedia) {
+      const oldPlaying = currentMedia.playing;
 
-          <button
-            class="di-media-control"
-            data-action="previous"
-            aria-label="Предыдущий трек"
-          >
-            <svg viewBox="0 0 24 24">
-              <path d="M6 5v14"/>
-              <path d="m19 5-10 7 10 7z"/>
-            </svg>
-          </button>
+      // Сначала вычисляем текущую локальную позицию
+      const estimatedPosition = getPosition();
 
-          <button
-            class="di-media-control di-play-btn"
-            data-action="toggle"
-            aria-label="${media.playing ? "Пауза" : "Воспроизвести"}"
-          >
-            ${
-              media.playing
-                ? `<svg viewBox="0 0 24 24">
-                    <path d="M8 5h3v14H8z"/>
-                    <path d="M15 5h3v14h-3z"/>
-                  </svg>`
-                : `<svg viewBox="0 0 24 24">
-                    <path d="m8 5 12 7-12 7z"/>
-                  </svg>`
-            }
-          </button>
+      // Не сбрасываем прогресс на устаревшую позицию Rust.
+      // Синхронизируемся только при паузе или изменении состояния.
+      if (!media.playing || !oldPlaying) {
+        localPosition = media.position_ms;
+      } else {
+        // Серверная позиция используется только как проверка.
+        // Небольшая разница не вызывает скачков слайдера.
+        const difference = Math.abs(
+          media.position_ms - estimatedPosition
+        );
 
-          <button
-            class="di-media-control"
-            data-action="next"
-            aria-label="Следующий трек"
-          >
-            <svg viewBox="0 0 24 24">
-              <path d="M18 5v14"/>
-              <path d="m5 5 10 7-10 7z"/>
-            </svg>
-          </button>
+        if (difference > 3000) {
+          localPosition = estimatedPosition;
+        } else {
+          localPosition = estimatedPosition;
+        }
+      }
 
-        </div>
-      </div>
-    </div>
-  `;
+      currentMedia = media;
+      mediaSyncAt = now;
 
-  const coverImage = mediaPanel.querySelector<HTMLImageElement>(
-    ".di-media-cover-img"
-  );
+      updatePlayButton(media.playing);
+      updateProgressUI();
 
-  if (coverImage) {
-    coverImage.addEventListener("error", () => {
-      const container = coverImage.parentElement;
-      if (!container) return;
+      return;
+    }
 
-      container.innerHTML = `
+    // Новый трек
+
+    lastTrackKey = trackKey;
+    currentMedia = media;
+
+    localPosition = Math.max(0, media.position_ms);
+    mediaSyncAt = now;
+
+    const title = escapeHtml(media.title || "Без названия");
+
+    const artist = escapeHtml(
+      media.artist || media.source || "Неизвестный исполнитель"
+    );
+
+    const duration = Math.max(0, media.duration_ms);
+
+    const position = Math.min(
+      Math.max(0, localPosition),
+      duration || localPosition
+    );
+
+    const progress = duration > 0
+      ? (position / duration) * 100
+      : 0;
+
+    const cover = media.cover_url
+      ? `
+        <img
+          src="${escapeHtml(media.cover_url)}"
+          alt="Обложка"
+          class="di-media-cover-img"
+        >
+      `
+      : `
         <div class="di-media-placeholder">
           <svg viewBox="0 0 24 24">
             <path d="M9 18V5l12-2v13"/>
@@ -316,34 +452,149 @@ function renderMedia(media: MediaState | null) {
           </svg>
         </div>
       `;
-    }, { once: true });
+
+    mediaPanel.innerHTML = `
+      <div class="di-media">
+
+        <div class="di-media-cover">
+          ${cover}
+        </div>
+
+        <div class="di-media-info">
+
+          <div class="di-media-title" title="${title}">
+            ${title}
+          </div>
+
+          <div class="di-media-artist" title="${artist}">
+            ${artist}
+          </div>
+
+          <div class="di-media-progress">
+
+            <input
+              class="di-media-seek"
+              type="range"
+              min="0"
+              max="${duration}"
+              value="${position}"
+              step="100"
+              style="--progress: ${progress}%"
+              ${duration <= 0 ? "disabled" : ""}
+            >
+
+            <div class="di-media-times">
+              <span>${formatTime(position)}</span>
+              <span>${formatTime(duration)}</span>
+            </div>
+
+          </div>
+
+          <div class="di-media-controls">
+
+            <button
+              class="di-media-control"
+              data-action="previous"
+              aria-label="Предыдущий трек"
+            >
+              <svg viewBox="0 0 24 24">
+                <path d="M6 5v14"/>
+                <path d="m19 5-10 7 10 7z"/>
+              </svg>
+            </button>
+
+            <button
+              class="di-media-control di-play-btn"
+              data-action="toggle"
+              aria-label="${media.playing ? "Пауза" : "Воспроизвести"}"
+            >
+              ${
+                media.playing
+                  ? `
+                    <svg viewBox="0 0 24 24">
+                      <path d="M8 5h3v14H8z"/>
+                      <path d="M15 5h3v14h-3z"/>
+                    </svg>
+                  `
+                  : `
+                    <svg viewBox="0 0 24 24">
+                      <path d="m8 5 12 7-12 7z"/>
+                    </svg>
+                  `
+              }
+            </button>
+
+            <button
+              class="di-media-control"
+              data-action="next"
+              aria-label="Следующий трек"
+            >
+              <svg viewBox="0 0 24 24">
+                <path d="M18 5v14"/>
+                <path d="m5 5 10 7-10 7z"/>
+              </svg>
+            </button>
+
+          </div>
+        </div>
+      </div>
+    `;
+
+    const coverImage = mediaPanel.querySelector<HTMLImageElement>(
+      ".di-media-cover-img"
+    );
+
+    if (coverImage) {
+      coverImage.addEventListener("error", () => {
+        const container = coverImage.parentElement;
+        if (!container) return;
+
+        container.innerHTML = `
+          <div class="di-media-placeholder">
+            <svg viewBox="0 0 24 24">
+              <path d="M9 18V5l12-2v13"/>
+              <circle cx="6" cy="18" r="3"/>
+              <circle cx="18" cy="16" r="3"/>
+            </svg>
+          </div>
+        `;
+      }, { once: true });
+    }
   }
-}
 
-
-  let mediaBusy = false;
-  let seekBusy = false;
+  // ПОЛУЧЕНИЕ СОСТОЯНИЯ
 
   async function refreshMedia() {
-    if (mediaBusy || seekBusy) return;
+    if (mediaBusy || seekBusy || isScrubbing) return;
 
     mediaBusy = true;
 
     try {
-      const media = await invoke<MediaState | null>("get_media_state");
+      const media = await invoke<MediaState | null>(
+        "get_media_state"
+      );
+
       renderMedia(media);
     } catch (error) {
-      console.error("Не удалось получить состояние медиаплеера:", error);
+      console.error(
+        "Не удалось получить состояние медиаплеера:",
+        error
+      );
     } finally {
       mediaBusy = false;
     }
   }
 
+  // КНОПКИ УПРАВЛЕНИЯ
+
   mediaPanel.addEventListener("click", async (event) => {
     const target = event.target as HTMLElement;
-    const button = target.closest<HTMLButtonElement>("[data-action]");
 
-    if (!button) return;
+    const button = target.closest<HTMLButtonElement>(
+      "[data-action]"
+    );
+
+    if (!button || button.disabled) return;
 
     event.stopPropagation();
 
@@ -354,12 +605,63 @@ function renderMedia(media: MediaState | null) {
 
     try {
       await invoke("media_control", { action });
+
+      await new Promise((resolve) => setTimeout(resolve, 200));
+
       await refreshMedia();
     } catch (error) {
       console.error("Ошибка управления медиаплеером:", error);
     } finally {
       button.disabled = false;
     }
+  });
+
+  // ПЕРЕМОТКА
+
+  mediaPanel.addEventListener("pointerdown", (event) => {
+    const target = event.target as HTMLInputElement;
+
+    if (target.classList.contains("di-media-seek")) {
+      isScrubbing = true;
+    }
+  });
+
+  mediaPanel.addEventListener("input", (event) => {
+    const target = event.target as HTMLInputElement;
+
+    if (!target.classList.contains("di-media-seek")) return;
+
+    const position = Number(target.value);
+    const duration = Number(target.max);
+
+    const progress = duration > 0
+      ? (position / duration) * 100
+      : 0;
+
+    target.style.setProperty("--progress", `${progress}%`);
+
+    const times = mediaPanel.querySelectorAll<HTMLSpanElement>(
+      ".di-media-times span"
+    );
+
+    if (times.length) {
+      times[0].textContent = formatTime(position);
+    }
+  });
+
+  mediaPanel.addEventListener("pointerup", () => {
+    // Не снимаем isScrubbing здесь: change отправит seek.
+    // Если пользователь отменил перемотку, блокировка снимется
+    // через короткую задержку.
+    window.setTimeout(() => {
+      if (!seekBusy) {
+        isScrubbing = false;
+      }
+    }, 100);
+  });
+
+  mediaPanel.addEventListener("pointercancel", () => {
+    isScrubbing = false;
   });
 
   mediaPanel.addEventListener("change", async (event) => {
@@ -370,27 +672,51 @@ function renderMedia(media: MediaState | null) {
     const positionMs = Number(target.value);
 
     seekBusy = true;
+    isScrubbing = true;
+
+    // Сразу обновляем локальную позицию
+    localPosition = positionMs;
+    mediaSyncAt = Date.now();
+
+    if (currentMedia) {
+      currentMedia.position_ms = positionMs;
+    }
 
     try {
       await invoke("media_seek", { positionMs });
-      await refreshMedia();
     } catch (error) {
       console.error("Не удалось перемотать:", error);
     } finally {
       seekBusy = false;
+      isScrubbing = false;
+
+      await refreshMedia();
     }
   });
 
-  // Первоначальное получение состояния и обновление
+  // ТАЙМЕРЫ
+
   refreshMedia();
 
-  const mediaTimer = window.setInterval(refreshMedia, 1500);
+  const mediaTimer = window.setInterval(
+    refreshMedia,
+    1500
+  );
 
-  // Раскрытие / сворачивание
+  const progressTimer = window.setInterval(
+    updateProgressUI,
+    100
+  );
+
+  // РАСКРЫТИЕ / СВОРАЧИВАНИЕ
+
   let resizeBusy = false;
 
   async function setExpanded() {
-    if (resizeBusy || island.classList.contains("open")) return;
+    if (
+      resizeBusy ||
+      island.classList.contains("open")
+    ) return;
 
     resizeBusy = true;
 
@@ -411,14 +737,19 @@ function renderMedia(media: MediaState | null) {
   }
 
   async function setCollapsed() {
-    if (resizeBusy || !island.classList.contains("open")) return;
+    if (
+      resizeBusy ||
+      !island.classList.contains("open")
+    ) return;
 
     resizeBusy = true;
 
     try {
       island.classList.remove("open");
 
-      await new Promise((resolve) => setTimeout(resolve, 380));
+      await new Promise((resolve) =>
+        setTimeout(resolve, 380)
+      );
 
       await invoke("resize_island", {
         width: COLLAPSED.w,
@@ -431,8 +762,12 @@ function renderMedia(media: MediaState | null) {
     }
   }
 
+  // СОБЫТИЯ ОСТРОВКА
+
   island.querySelectorAll("button, input").forEach((el) => {
-    el.addEventListener("click", (e) => e.stopPropagation());
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+    });
   });
 
   island.addEventListener("click", (e) => {
@@ -449,7 +784,10 @@ function renderMedia(media: MediaState | null) {
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape" && island.classList.contains("open")) {
+    if (
+      e.key === "Escape" &&
+      island.classList.contains("open")
+    ) {
       e.preventDefault();
       setCollapsed();
     }
@@ -457,6 +795,8 @@ function renderMedia(media: MediaState | null) {
 
   document.addEventListener("click", handleDocumentClick);
   window.addEventListener("keydown", handleKeydown);
+
+  // ИНИЦИАЛИЗАЦИЯ
 
   requestAnimationFrame(() => {
     moveThumb();
@@ -467,17 +807,26 @@ function renderMedia(media: MediaState | null) {
     });
   });
 
+  // УДАЛЕНИЕ СОБЫТИЙ
+
   return {
     island,
     segmented,
 
-    // Вызывать при размонтировании островка
     destroy() {
       window.clearInterval(clockTimer);
       window.clearInterval(mediaTimer);
+      window.clearInterval(progressTimer);
 
-      document.removeEventListener("click", handleDocumentClick);
-      window.removeEventListener("keydown", handleKeydown);
+      document.removeEventListener(
+        "click",
+        handleDocumentClick
+      );
+
+      window.removeEventListener(
+        "keydown",
+        handleKeydown
+      );
     },
   };
 }

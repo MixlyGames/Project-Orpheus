@@ -1,4 +1,3 @@
-
 use tauri::{Manager, PhysicalPosition, PhysicalSize};
 
 mod media;
@@ -60,9 +59,13 @@ pub fn run() {
             greet,
             resize_island,
             set_ignore_cursor,
+
             media::get_media_state,
             media::media_control,
-            media::media_seek
+            media::media_seek,
+
+            media::get_master_volume,
+            media::set_master_volume
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
