@@ -1,5 +1,48 @@
+
+# ==========================================
+# Dependencies
+# ==========================================
+
+node_modules/
+**/node_modules/
+
+# ==========================================
+# Build outputs
+# ==========================================
+
+dist/
+**/dist/
+
+dist-ssr/
+**/dist-ssr/
+
+build/
+**/build/
+
+target/
+**/target/
+
+# ==========================================
+# Tauri
+# ==========================================
+
+**/src-tauri/target/
+**/src-tauri/gen/
+
+# ==========================================
+# Browser cache (Playwright)
+# ==========================================
+
+.browser-profile*
+**/.browser-profile*
+
+# ==========================================
 # Logs
-logs
+# ==========================================
+
+logs/
+**/logs/
+
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -7,44 +50,51 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
+# ==========================================
+# Environment variables
+# ==========================================
 
-# Browser cache Playwright (cookies, cache, any other info): only on this PC
-.browser-profile*
-dist
-dist-ssr
+.env
+.env.*
+!.env.example
+
+# ==========================================
+# Local files
+# ==========================================
+
 *.local
+*.rs.bk
 
-# Editor directories and files
+# ==========================================
+# Editors
+# ==========================================
+
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
+
+**/.vscode/*
+!**/.vscode/extensions.json
+
+.idea/
+**/.idea/
+
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
 
-# Rust
-/target/
-/src-tauri/target/
+# ==========================================
+# OS junk
+# ==========================================
 
-# Tauri
-/src-tauri/gen/
+.DS_Store
+Thumbs.db
+desktop.ini
 
-# Environment variables
-.env
-.env.*
-!.env.example
-
-# Rust logs and temporary files
-*.rs.bk
-
-#Cross-Platforming
-/Cross/
-
-# Docs
+# ==========================================
+# Documentation exclusions
+# ==========================================
 
 PROJECT.md
 CORE_SUPPRESSION.md

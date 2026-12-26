@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Nocturnal Protocol — Android Mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body class="chat-mode">
+
+  <!-- СЛОЙ ЗВЁЗД -->
+  <div class="stars" aria-hidden="true">
+    <i class="star" style="left: 12%; top: 18%; --s: 6px;  --o: .18;"></i>
+    <i class="star" style="left: 78%; top: 14%; --s: 5px;  --o: .15;"></i>
+    <i class="star" style="left: 45%; top: 26%; --s: 7px;  --o: .20;"></i>
+    <i class="star" style="left: 88%; top: 32%; --s: 6px;  --o: .16;"></i>
+    <i class="star" style="left: 22%; top: 38%; --s: 8px;  --o: .22;"></i>
+
+    <i class="star" style="left: 8%;  top: 52%; --s: 10px; --o: .30;"></i>
+    <i class="star" style="left: 30%; top: 58%; --s: 8px;  --o: .26;"></i>
+    <i class="star" style="left: 52%; top: 50%; --s: 12px; --o: .34;"></i>
+    <i class="star" style="left: 70%; top: 56%; --s: 9px;  --o: .28;"></i>
+    <i class="star" style="left: 90%; top: 60%; --s: 11px; --o: .32;"></i>
+    <i class="star" style="left: 18%; top: 66%; --s: 7px;  --o: .24;"></i>
+
+    <i class="star" style="left: 5%;  top: 74%; --s: 14px; --o: .40;"></i>
+    <i class="star" style="left: 24%; top: 78%; --s: 11px; --o: .36;"></i>
+    <i class="star" style="left: 40%; top: 72%; --s: 16px; --o: .44;"></i>
+    <i class="star" style="left: 58%; top: 80%; --s: 12px; --o: .38;"></i>
+    <i class="star" style="left: 76%; top: 74%; --s: 15px; --o: .42;"></i>
+    <i class="star" style="left: 92%; top: 82%; --s: 10px; --o: .34;"></i>
+    <i class="star" style="left: 14%; top: 88%; --s: 13px; --o: .40;"></i>
+    <i class="star" style="left: 34%; top: 90%; --s: 9px;  --o: .30;"></i>
+    <i class="star" style="left: 50%; top: 92%; --s: 17px; --o: .46;"></i>
+    <i class="star" style="left: 66%; top: 88%; --s: 12px; --o: .36;"></i>
+    <i class="star" style="left: 84%; top: 94%; --s: 14px; --o: .42;"></i>
+    <i class="star" style="left: 96%; top: 90%; --s: 8px;  --o: .28;"></i>
+  </div>
+
+  <!-- ВЕРХНЯЯ ПАНЕЛЬ -->
+  <header class="topbar">
+    <button class="icon-btn" aria-label="Список чатов">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M3 6h18M3 12h18M3 18h18"/>
+      </svg>
+    </button>
+
+    <button class="model-select" aria-label="Выбор модели">
+      <span>Орфей</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 9l6 6 6-6"/>
+      </svg>
+    </button>
+
+    <div class="topbar-right">
+      <button class="icon-btn" aria-label="Сеть">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
+          <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+          <path d="M12 20h.01"/>
+          <path d="M1.42 9a16 16 0 0 1 21.16 0"/>
+        </svg>
+      </button>
+      <button class="icon-btn" aria-label="Записи">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 20h9"/>
+          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===== ВКЛАДКА: ЧАТ ===== -->
+  <main class="view active" id="view-chat">
+    <div class="center">
+      <h1 class="greeting">Доброе утро, MixlyGames</h1>
+    </div>
+  </main>
+
+  <!-- ===== ВКЛАДКА: ПК ===== -->
+  <main class="view" id="view-pc">
+    <div class="pc-view">
+      <div class="pc-connect">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2"/>
+          <path d="M8 21h8M12 17v4"/>
+        </svg>
+        <span>Подключение к ПК</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===== ВКЛАДКА: ФАЙЛЫ ===== -->
+  <main class="view" id="view-files">
+    <div class="pc-view">
+      <div class="pc-connect">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+        </svg>
+        <span>Файлы</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===== ВКЛАДКА: НАСТРОЙКИ ===== -->
+  <main class="view" id="view-settings">
+    <div class="pc-view">
+      <div class="pc-connect">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span>Настройки</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- НИЖНИЙ БЛОК: бокс + панель -->
+  <div class="bottom-stack">
+    <div class="dialog-box">
+      <button class="db-icon" aria-label="Добавить файл">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+      </button>
+
+      <input type="text" placeholder="Напиши мне что угодно...">
+
+      <button class="db-icon" aria-label="Микрофон">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="2" width="6" height="12" rx="3"/>
+          <path d="M5 10v2a7 7 0 0 0 14 0v-2"/>
+          <path d="M12 19v3"/>
+        </svg>
+      </button>
+    </div>
+
+    <nav class="nav-panel" id="navPanel">
+      <span class="blob" id="blob"></span>
+
+      <button class="nav-item active" data-index="0" data-view="chat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+        </svg>
+        <span>Чат</span>
+      </button>
+
+      <button class="nav-item" data-index="1" data-view="pc">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2"/>
+          <path d="M8 21h8M12 17v4"/>
+        </svg>
+        <span>ПК</span>
+      </button>
+
+      <button class="nav-item" data-index="2" data-view="files">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+        </svg>
+        <span>Файлы</span>
+      </button>
+
+      <button class="nav-item" data-index="3" data-view="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span>Настройки</span>
+      </button>
+    </nav>
+  </div>
+
+<script>
+  const panel = document.getElementById('navPanel');
+  const blob = document.getElementById('blob');
+  const items = [...panel.querySelectorAll('.nav-item')];
+  const views = document.querySelectorAll('.view');
+
+  function moveBlob(index) {
+    const item = items[index];
+    const panelRect = panel.getBoundingClientRect();
+    const itemRect = item.getBoundingClientRect();
+    blob.style.width = itemRect.width + 'px';
+    blob.style.left = (itemRect.left - panelRect.left) + 'px';
+  }
+
+  items.forEach((btn, i) => {
+    btn.addEventListener('click', () => {
+      items.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      moveBlob(i);
+
+      const target = btn.dataset.view;
+
+      // бокс ввода только на чате
+      document.body.classList.toggle('chat-mode', target === 'chat');
+
+      views.forEach(v => v.classList.remove('active'));
+      document.getElementById('view-' + target).classList.add('active');
+    });
+  });
+
+  window.addEventListener('load', () => moveBlob(0));
+  window.addEventListener('resize', () => {
+    const active = items.findIndex(b => b.classList.contains('active'));
+    moveBlob(active >= 0 ? active : 0);
+  });
+</script>
+</body>
+</html>
