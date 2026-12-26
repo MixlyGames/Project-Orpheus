@@ -1,5 +1,7 @@
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
+
 use tauri::{Manager, PhysicalPosition, PhysicalSize};
+
+mod media;
 
 #[tauri::command]
 fn greet(name: &str) -> String {
@@ -9,13 +11,19 @@ fn greet(name: &str) -> String {
 #[tauri::command]
 fn resize_island(window: tauri::WebviewWindow, width: u32, height: u32) {
     let _ = window.set_size(PhysicalSize::new(width, height));
+
     if let Ok(Some(monitor)) = window.current_monitor() {
         let screen = monitor.size();
         let scale = monitor.scale_factor();
+
         let screen_w = screen.width as f64 / scale;
         let win_w = width as f64 / scale;
         let x = ((screen_w - win_w) / 2.0).max(0.0);
-        let _ = window.set_position(PhysicalPosition::new((x * scale) as i32, 0));
+
+        let _ = window.set_position(PhysicalPosition::new(
+            (x * scale) as i32,
+            0,
+        ));
     }
 }
 
@@ -34,15 +42,28 @@ pub fn run() {
                     let screen = monitor.size();
                     let scale = monitor.scale_factor();
                     let win = window.outer_size().unwrap_or_default();
+
                     let screen_w = screen.width as f64 / scale;
                     let win_w = win.width as f64 / scale;
                     let x = ((screen_w - win_w) / 2.0).max(0.0);
-                    let _ = window.set_position(PhysicalPosition::new((x * scale) as i32, 0));
+
+                    let _ = window.set_position(PhysicalPosition::new(
+                        (x * scale) as i32,
+                        0,
+                    ));
                 }
             }
+
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![greet, resize_island, set_ignore_cursor])
+        .invoke_handler(tauri::generate_handler![
+            greet,
+            resize_island,
+            set_ignore_cursor,
+            media::get_media_state,
+            media::media_control,
+            media::media_seek
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
